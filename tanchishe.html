@@ -44,6 +44,45 @@
         ::-webkit-scrollbar { width: 8px; }
         ::-webkit-scrollbar-track { background: #0A0A0A; }
         ::-webkit-scrollbar-thumb { background: #FFD700; border-radius: 4px; }
+
+        /* ===== 移动端方向按键 ===== */
+        .dpad { display: none; }
+        @media (max-width: 768px), (hover: none) and (pointer: coarse) {
+            .dpad {
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+                gap: 10px;
+                width: 100%;
+                max-width: 280px;
+                margin: 0 auto;
+                user-select: none;
+                -webkit-user-select: none;
+            }
+        }
+        .dpad-btn {
+            background: #1c1c1c;
+            border: 1px solid #333;
+            color: #FFD700;
+            border-radius: 14px;
+            font-size: 22px;
+            line-height: 1;
+            padding: 16px 0;
+            cursor: pointer;
+            touch-action: manipulation;          /* 去掉双击缩放延迟 */
+            -webkit-tap-highlight-color: transparent;
+            transition: background .15s, transform .1s, border-color .15s;
+        }
+        .dpad-btn:active {
+            background: #FFD700;
+            color: #000;
+            transform: scale(.93);
+            border-color: #FFD700;
+        }
+        .dpad-up    { grid-column: 2; grid-row: 1; }
+        .dpad-left  { grid-column: 1; grid-row: 2; }
+        .dpad-down  { grid-column: 2; grid-row: 2; }
+        .dpad-right { grid-column: 3; grid-row: 2; }
+        #snakeCanvas { touch-action: none; }      /* 画布滑动时不滚动页面 */
     </style>
 </head>
 <body>
@@ -67,7 +106,7 @@
                 <i class="fa-solid fa-snake text-gold text-3xl"></i>
             </div>
             <h1 class="text-2xl font-bold text-center mb-3">黑金贪吃蛇</h1>
-            <p class="text-gray-400 text-sm text-center mb-8">使用方向键 ↑ ↓ ← → 控制蛇身，吃掉金色光点获得分数</p>
+            <p class="text-gray-400 text-sm text-center mb-8">电脑按方向键 ↑ ↓ ← → 控制蛇身，手机点下方方向键或滑动屏幕均可</p>
             
             <div class="space-y-6">
                 <!-- 游戏画布 -->
@@ -88,7 +127,15 @@
                 >
                     重新开始游戏
                 </button>
-                
+
+                <!-- 移动端方向按键（手机 / 平板自动显示） -->
+                <div class="dpad" aria-label="方向控制">
+                    <button class="dpad-btn dpad-up"    onclick="setDirection('up')"    aria-label="向上"><i class="fa-solid fa-arrow-up"></i></button>
+                    <button class="dpad-btn dpad-left"  onclick="setDirection('left')"  aria-label="向左"><i class="fa-solid fa-arrow-left"></i></button>
+                    <button class="dpad-btn dpad-down"  onclick="setDirection('down')"  aria-label="向下"><i class="fa-solid fa-arrow-down"></i></button>
+                    <button class="dpad-btn dpad-right" onclick="setDirection('right')" aria-label="向右"><i class="fa-solid fa-arrow-right"></i></button>
+                </div>
+
                 <div class="text-xs text-gray-500 text-center">
                     提示：撞到墙壁或自身则游戏结束，分数越高难度越大
                 </div>
@@ -174,13 +221,41 @@
             initGame();
         }
 
+        // 转向（键盘 / 按键 / 滑动共用，自动禁止 180° 反向）
+        function setDirection(dir) {
+            if (dir === 'left'  && dx !== 10)  { dx = -10; dy = 0; }
+            if (dir === 'right' && dx !== -10) { dx = 10; dy = 0; }
+            if (dir === 'up'    && dy !== 10)  { dx = 0; dy = -10; }
+            if (dir === 'down'  && dy !== -10) { dx = 0; dy = 10; }
+        }
+
         // 方向键控制
         window.addEventListener('keydown', (e) => {
-            if (e.key === 'ArrowLeft' && dx !== 10) { dx = -10; dy = 0; }
-            if (e.key === 'ArrowRight' && dx !== -10) { dx = 10; dy = 0; }
-            if (e.key === 'ArrowUp' && dy !== 10) { dx = 0; dy = -10; }
-            if (e.key === 'ArrowDown' && dy !== -10) { dx = 0; dy = 10; }
+            if (e.key === 'ArrowLeft')  { e.preventDefault(); setDirection('left'); }
+            if (e.key === 'ArrowRight') { e.preventDefault(); setDirection('right'); }
+            if (e.key === 'ArrowUp')    { e.preventDefault(); setDirection('up'); }
+            if (e.key === 'ArrowDown')  { e.preventDefault(); setDirection('down'); }
         });
+
+        // 手机端：画布上滑动也能转向
+        (function enableSwipe() {
+            const board = canvas.parentElement;
+            let sx = 0, sy = 0;
+            board.addEventListener('touchstart', (e) => {
+                const t = e.touches[0];
+                sx = t.clientX; sy = t.clientY;
+            }, { passive: true });
+            board.addEventListener('touchend', (e) => {
+                const t = e.changedTouches[0];
+                const dxr = t.clientX - sx, dyr = t.clientY - sy;
+                if (Math.abs(dxr) < 18 && Math.abs(dyr) < 18) return;  // 太小不识别，避免误触
+                if (Math.abs(dxr) > Math.abs(dyr)) {
+                    setDirection(dxr > 0 ? 'right' : 'left');
+                } else {
+                    setDirection(dyr > 0 ? 'down' : 'up');
+                }
+            }, { passive: true });
+        })();
 
         // 启动游戏
         initGame();
