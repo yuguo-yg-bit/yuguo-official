@@ -244,6 +244,11 @@
             content TEXT NOT NULL,
             created_at TEXT NOT NULL
         )`,
+        `CREATE TABLE IF NOT EXISTS snake_best (
+            phone TEXT PRIMARY KEY,
+            best INTEGER NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL
+        )`,
         `CREATE INDEX IF NOT EXISTS idx_cart_phone ON cart(phone)`,
         `CREATE INDEX IF NOT EXISTS idx_orders_phone ON orders(phone)`,
         `CREATE INDEX IF NOT EXISTS idx_orders_no ON orders(order_no)`,
@@ -461,6 +466,30 @@
         }
     };
 
+    // ==================== 贪吃蛇排行榜 ====================
+
+    const Snake = {
+        /** 我的历史最高分 */
+        async myBest(phone) {
+            const rows = await query('SELECT best FROM snake_best WHERE phone = ?', [phone]);
+            return rows[0] ? Number(rows[0].best) : 0;
+        },
+        /** 上报分数（只升不降） */
+        async report(phone, best) {
+            await run(
+                `INSERT INTO snake_best (phone, best, updated_at) VALUES (?,?,?)
+                 ON CONFLICT(phone) DO UPDATE SET
+                   best = CASE WHEN excluded.best > snake_best.best THEN excluded.best ELSE snake_best.best END,
+                   updated_at = excluded.updated_at`,
+                [phone, Number(best) || 0, nowIso()]
+            );
+        },
+        /** 全站前 N 名 */
+        async top(limit = 10) {
+            return query('SELECT phone, best FROM snake_best ORDER BY best DESC, updated_at ASC LIMIT ?', [Number(limit) || 10]);
+        }
+    };
+
     // ==================== 导出 ====================
 
     global.YGDb = {
@@ -472,6 +501,6 @@
         // 会话
         currentUser, setSession, clearSession, requireLogin,
         // 业务
-        Users, Cart, Orders, Chat
+        Users, Cart, Orders, Chat, Snake
     };
 })(typeof window !== 'undefined' ? window : globalThis);
