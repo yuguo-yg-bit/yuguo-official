@@ -82,6 +82,12 @@
         .dpad-left  { grid-column: 1; grid-row: 2; }
         .dpad-down  { grid-column: 2; grid-row: 2; }
         .dpad-right { grid-column: 3; grid-row: 2; }
+
+        /* 全屏：棋盘容器铺满，画布居中放大 */
+        #gameWrap:fullscreen { display: flex; align-items: center; justify-content: center; background: #000; border: none; padding: 0; }
+        #gameWrap:fullscreen #snakeCanvas { border-radius: 0; }
+        #fsExit { display: none; }
+        #gameWrap:fullscreen #fsExit { display: block; position: absolute; right: 12px; bottom: 12px; z-index: 5; }
         #snakeCanvas { touch-action: none; }      /* 画布滑动时不滚动页面 */
     </style>
 </head>
@@ -110,13 +116,14 @@
             
             <div class="space-y-4">
                 <!-- 游戏画布 -->
-                <div class="bg-dark rounded-xl border border-gray-700 p-2 relative w-fit mx-auto">
+                <div id="gameWrap" class="bg-dark rounded-xl border border-gray-700 p-2 relative w-fit mx-auto">
                     <canvas id="snakeCanvas" width="280" height="280" class="rounded-lg mx-auto block w-full max-w-[280px]"></canvas>
                     <div id="overlay" class="absolute inset-0 hidden bg-black/75 backdrop-blur-sm rounded-xl flex-col items-center justify-center gap-2 p-6 text-center"></div>
                     <!-- 虚拟摇杆（手机 / 触屏，鼠标可直接转向） -->
                     <div id="joyPad" class="absolute left-3 bottom-3 w-24 h-24 rounded-full border-2 border-gold/50 bg-black/40 backdrop-blur-sm touch-none select-none" aria-label="摇杆">
                         <div id="joyKnob" class="absolute left-1/2 top-1/2 w-10 h-10 -ml-5 -mt-5 rounded-full bg-gold/80 shadow-lg pointer-events-none"></div>
                     </div>
+                    <button id="fsExit" class="px-3 py-1.5 rounded-full bg-black/70 border border-gold/50 text-gold text-xs">退出全屏</button>
                 </div>
 
                 <!-- 数据面板 -->
@@ -151,9 +158,10 @@
                 </div>
 
                 <!-- 控制按钮 -->
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-3 gap-2">
                     <button id="startBtn" class="bg-gold text-black py-2.5 rounded-xl font-medium glow hover:bg-gold/90 transition-colors">开始 / 暂停</button>
                     <button onclick="restartGame()" class="border border-gold/60 text-gold py-2.5 rounded-xl font-medium hover:bg-gold/10 transition-colors">重新开始</button>
+                    <button id="fsBtn" class="border border-gold/60 text-gold py-2.5 rounded-xl font-medium hover:bg-gold/10 transition-colors">全屏</button>
                 </div>
 
                 <!-- 全站排行榜 -->
@@ -198,7 +206,7 @@
     const refreshRank = document.getElementById('refreshRank');
 
     // ==================== 常量 ====================
-    const VIEW = canvas.width;         // 画面尺寸（视野）
+    let VIEW = canvas.width;           // 画面尺寸（视野，全屏时放大）
     const WORLD = 1600;                // 世界尺寸（比画面大很多，相机跟随）
     const SP = 8;                      // 蛇身节点间距
     const R = 5.5;                     // 蛇身半径
@@ -324,8 +332,15 @@
                 });
             }
         });
-        if (s.isPlayer) gameOver();
-        else s.respawnT = 1.6;
+        if (s.isPlayer) { gameOver(); return; }
+        // NPC 死亡：尸体变成可吃的食物
+        const pts = bodyPoints(s);
+        for (let i = 0; i < pts.length; i += 3) {
+            foods.push({ x: pts[i].x, y: pts[i].y, r: 5, phase: rnd(0, 6.28), corpse: true });
+        }
+        // 尸体食物总量上限，避免刷爆
+        if (foods.length > FOOD_COUNT + 90) foods.splice(0, foods.length - (FOOD_COUNT + 90));
+        s.respawnT = 1.6;
     }
 
     // ==================== AI（会犯错的 NPC） ====================
@@ -403,7 +418,10 @@
                         if (wdist(head, pts[0]) < COLLIDE_HEAD) { dead = true; killSnake(b); break; }
                         continue;
                     }
-                    if (b === a && i < 12) continue; // 忽略自己前几节
+                    if (b === a) {
+                        if (a.isPlayer) continue;      // 玩家撞自己不算失败
+                        if (i < 12) continue;          // NPC 忽略自己前几节，之后会自杀变食物
+                    }
                     const lim = b === a ? COLLIDE_SELF : COLLIDE_BODY;
                     if (wdist(head, pts[i]) < lim) { dead = true; break; }
                 }
@@ -671,6 +689,53 @@
     document.addEventListener('visibilitychange', () => {
         if (document.hidden && state === 'running') togglePause();
     });
+
+    // ==================== 全屏 ====================
+    const gameWrap = document.getElementById('gameWrap');
+    const fsBtn = document.getElementById('fsBtn');
+
+    function resizeView() {
+        const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+        if (fsEl) {
+            const s = Math.max(240, Math.min(window.innerWidth, window.innerHeight));
+            canvas.style.maxWidth = 'none';
+            canvas.style.maxHeight = 'none';
+            canvas.style.width = s + 'px';
+            canvas.style.height = s + 'px';
+            canvas.width = s;
+            canvas.height = s;
+        } else {
+            canvas.style.maxWidth = '';
+            canvas.style.maxHeight = '';
+            canvas.style.width = '';
+            canvas.style.height = '';
+            canvas.width = 280;
+            canvas.height = 280;
+        }
+        VIEW = canvas.width;
+        if (player && state !== 'running') render();
+    }
+    window.addEventListener('resize', () => {
+        if (document.fullscreenElement || document.webkitFullscreenElement) resizeView();
+    });
+
+    if (fsBtn && gameWrap) {
+        fsBtn.addEventListener('click', () => {
+            const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+            if (fsEl) {
+                (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+            } else {
+                const req = gameWrap.requestFullscreen || gameWrap.webkitRequestFullscreen;
+                if (req) req.call(gameWrap).catch(() => {});
+            }
+        });
+        const fsExit = document.getElementById('fsExit');
+        if (fsExit) fsExit.addEventListener('click', () => {
+            (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+        });
+        document.addEventListener('fullscreenchange', resizeView);
+        document.addEventListener('webkitfullscreenchange', resizeView);
+    }
 
     // ==================== 主循环 ====================
     function loop(t) {
