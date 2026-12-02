@@ -88,6 +88,30 @@
         #gameWrap:fullscreen #snakeCanvas { border-radius: 0; }
         #fsExit { display: none; }
         #gameWrap:fullscreen #fsExit { display: block; position: absolute; right: 12px; bottom: 12px; z-index: 5; }
+
+        /* 全屏左右侧边 HUD */
+        .fs-side { display: none; }
+        #gameWrap:fullscreen #fsStats {
+            display: flex; flex-direction: column; gap: 22px;
+            position: absolute; left: 28px; top: 50%; transform: translateY(-50%);
+            text-align: left;
+        }
+        #gameWrap:fullscreen #fsBoostWrap {
+            display: flex; flex-direction: column; align-items: center; gap: 10px;
+            position: absolute; right: 28px; top: 50%; transform: translateY(-50%);
+        }
+        .fs-item .fs-k, #fsBoostWrap .fs-k { font-size: 12px; color: #9ca3af; letter-spacing: 2px; }
+        .fs-item .fs-v { font-size: 26px; font-weight: 700; color: #FFD700; line-height: 1.1; }
+        #boostBtn {
+            width: 84px; height: 84px; border-radius: 9999px;
+            border: 2px solid rgba(255,215,0,0.6);
+            background: radial-gradient(circle at 35% 30%, rgba(255,215,0,0.35), rgba(0,0,0,0.6));
+            color: #FFD700; font-size: 34px; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            touch-action: none; user-select: none;
+            box-shadow: 0 0 18px rgba(255,215,0,0.25);
+        }
+        #boostBtn:active { background: radial-gradient(circle at 35% 30%, rgba(255,215,0,0.75), rgba(80,60,0,0.8)); }
         #snakeCanvas { touch-action: none; }      /* 画布滑动时不滚动页面 */
     </style>
 </head>
@@ -124,6 +148,19 @@
                         <div id="joyKnob" class="absolute left-1/2 top-1/2 w-10 h-10 -ml-5 -mt-5 rounded-full bg-gold/80 shadow-lg pointer-events-none"></div>
                     </div>
                     <button id="fsExit" class="px-3 py-1.5 rounded-full bg-black/70 border border-gold/50 text-gold text-xs">退出全屏</button>
+
+                    <!-- 全屏侧边 HUD（仅全屏时显示） -->
+                    <div id="fsStats" class="fs-side">
+                        <div class="fs-item"><div class="fs-k">得分</div><div id="fsScore" class="fs-v">0</div></div>
+                        <div class="fs-item"><div class="fs-k">长度</div><div id="fsLen" class="fs-v">16</div></div>
+                        <div class="fs-item"><div class="fs-k">用时</div><div id="fsTime" class="fs-v">0:00</div></div>
+                    </div>
+                    <div id="fsBoostWrap" class="fs-side">
+                        <button id="boostBtn" aria-label="按住加速">
+                            <i class="fa-solid fa-bolt"></i>
+                        </button>
+                        <div class="fs-k">按住加速</div>
+                    </div>
                 </div>
 
                 <!-- 数据面板 -->
@@ -176,7 +213,7 @@
                 </div>
 
                 <div class="text-xs text-gray-500 text-center">
-                    鼠标在棋盘上移动即转向；←/→ 或 A/D 连续转弯；手机拖左下摇杆；空格暂停
+                    鼠标在棋盘上移动即转向；←/→ 或 A/D 连续转弯；手机拖左下摇杆；空格暂停；Shift 或全屏右侧闪电加速
                 </div>
             </div>
         </div>
@@ -217,9 +254,9 @@
     const EAT_DIST = 12;               // 吃食物判定
     const FOOD_COUNT = 40;             // 世界食物数量
     const DIFF = {
-        slow:   { speed: 92,  turn: 4.2, npcs: 2, err: 0.10 },
-        normal: { speed: 115, turn: 5.0, npcs: 3, err: 0.07 },
-        fast:   { speed: 140, turn: 5.8, npcs: 4, err: 0.05 }
+        slow:   { speed: 92,  turn: 4.2, npcs: 4, err: 0.08 },
+        normal: { speed: 115, turn: 5.0, npcs: 5, err: 0.05 },
+        fast:   { speed: 140, turn: 5.8, npcs: 6, err: 0.035 }
     };
     const BEST_KEY = 'snakeBestLocal';
 
@@ -235,6 +272,9 @@
     let lastT = 0;
     let rafId = null;
     let joystick = null;
+    let btnBoost = false;   // 全屏闪电按钮按住状态
+    let elapsed = 0;        // 本局用时（秒）
+    let lastSec = -1;
     const keys = new Set();
 
     const cfg = () => DIFF[diffSel.value] || DIFF.normal;
@@ -294,7 +334,8 @@
         s.heading += Math.max(-maxTurn, Math.min(maxTurn, diff));
         if (s.wild > 0) s.wild -= dt;
 
-        const spd = s.speed + (s.isPlayer ? Math.min(26, score * 0.12) : 0);
+        let spd = s.speed + (s.isPlayer ? Math.min(26, score * 0.12) : 0);
+        if (s.isPlayer && boostHeld()) spd *= 1.15; // 按住闪电加速 15%
         let nx = s.hx + Math.cos(s.heading) * spd * dt;
         let ny = s.hy + Math.sin(s.heading) * spd * dt;
 
@@ -357,12 +398,33 @@
         if (!s.alive) return;
         s.thinkT -= dt;
         if (s.thinkT > 0) return;
-        s.thinkT = rnd(0.16, 0.30);
+        s.thinkT = rnd(0.13, 0.24);
 
         const f = nearestFood(s);
         if (f) s.desired = aimAt(s, f);
 
-        // 失误：概率性乱转（半径受限，通常不会立即自杀，但会撞墙/撞上别人）
+        // 避墙：前方 75px 若接近边界，就往场地中心回
+        if (!wrapOn()) {
+            const ax = s.hx + Math.cos(s.heading) * 75;
+            const ay = s.hy + Math.sin(s.heading) * 75;
+            if (ax < 45 || ax > WORLD - 45 || ay < 45 || ay > WORLD - 45) {
+                s.desired = Math.atan2(WORLD / 2 - s.hy, WORLD / 2 - s.hx);
+            }
+        }
+
+        // 避让前方的蛇身（探头 34px，太近就侧转）
+        const probe = { x: s.hx + Math.cos(s.heading) * 34, y: s.hy + Math.sin(s.heading) * 34 };
+        for (const o of [player, ...npcs]) {
+            if (!o.alive || o === s) continue;
+            const pts = bodyPoints(o);
+            let hit = false;
+            for (let i = 0; i < pts.length; i += 2) {
+                if (wdist(probe, pts[i]) < 16) { hit = true; break; }
+            }
+            if (hit) { s.desired = s.heading + (Math.random() < 0.5 ? 1 : -1) * 0.9; break; }
+        }
+
+        // 失误：概率性乱转（撞自己的豁免，但会撞墙/撞上别人）
         if (Math.random() < cfg().err) {
             s.wild = 0.45;
             s.desired = s.heading + (Math.random() < 0.5 ? 1 : -1) * rnd(1.6, 2.6);
@@ -418,10 +480,7 @@
                         if (wdist(head, pts[0]) < COLLIDE_HEAD) { dead = true; killSnake(b); break; }
                         continue;
                     }
-                    if (b === a) {
-                        if (a.isPlayer) continue;      // 玩家撞自己不算失败
-                        if (i < 12) continue;          // NPC 忽略自己前几节，之后会自杀变食物
-                    }
+                    if (b === a) continue; // 任何蛇撞自己都不伤亡
                     const lim = b === a ? COLLIDE_SELF : COLLIDE_BODY;
                     if (wdist(head, pts[i]) < lim) { dead = true; break; }
                 }
@@ -444,20 +503,24 @@
     function newGame() {
         const c = cfg();
         score = 0;
+        elapsed = 0;
+        lastSec = -1;
         particles = [];
         foodListReset();
         // 玩家出生点（世界中偏左，朝右）
         player = makeSnake(WORLD * 0.5, WORLD * 0.5, 0, 16, 45, true);
         npcs = [];
         for (let i = 0; i < c.npcs; i++) {
-            // 环形出生：距玩家 340~520，避免开局直接撞脸
-            const ang = rnd(0, Math.PI * 2);
-            const d = rnd(340, 520);
-            let sx = player.hx + Math.cos(ang) * d;
-            let sy = player.hy + Math.sin(ang) * d;
-            sx = Math.max(60, Math.min(WORLD - 60, sx));
-            sy = Math.max(60, Math.min(WORLD - 60, sy));
-            npcs.push(makeSnake(sx, sy, ang + Math.PI, rnd(14, 20), i === 0 ? 200 : (i === 1 ? 25 : 300), false));
+            // 环形出生：距玩家 340~520，且互相隔开，避免开局撞脸
+            let ang = rnd(0, Math.PI * 2), d = rnd(340, 520), sx = 0, sy = 0;
+            for (let t = 0; t < 10; t++) {
+                sx = Math.max(60, Math.min(WORLD - 60, player.hx + Math.cos(ang) * d));
+                sy = Math.max(60, Math.min(WORLD - 60, player.hy + Math.sin(ang) * d));
+                const clash = npcs.some(o => Math.hypot(o.hx - sx, o.hy - sy) < 140);
+                if (!clash) break;
+                ang += Math.PI * 2 / c.npcs;
+            }
+            npcs.push(makeSnake(sx, sy, ang + Math.PI, rnd(14, 20), i % 3 === 0 ? 200 : (i % 3 === 1 ? 25 : 300), false));
         }
         updateHUD();
     }
@@ -481,6 +544,7 @@
         scoreEl.textContent = score;
         bestEl.textContent = best;
         lenEl.textContent = player ? player.nodes : 0;
+        syncFsHud();
     }
 
     function gameOver() {
@@ -555,6 +619,36 @@
         hideOverlay();
         startGame();
     };
+
+    // ==================== 全屏 HUD / 加速 ====================
+    const fsScoreEl = document.getElementById('fsScore');
+    const fsLenEl = document.getElementById('fsLen');
+    const fsTimeEl = document.getElementById('fsTime');
+
+    function fmtTime(sec) {
+        const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+        return m + ':' + (s < 10 ? '0' : '') + s;
+    }
+    function syncFsHud() {
+        if (fsScoreEl) fsScoreEl.textContent = score;
+        if (fsLenEl) fsLenEl.textContent = player ? player.nodes : 0;
+        if (fsTimeEl) fsTimeEl.textContent = fmtTime(elapsed);
+    }
+    function boostHeld() { return btnBoost || keys.has('Shift'); }
+
+    (function bindBoostBtn() {
+        const boostBtn = document.getElementById('boostBtn');
+        if (!boostBtn) return;
+        boostBtn.addEventListener('pointerdown', e => {
+            e.preventDefault();
+            btnBoost = true;
+            boostBtn.setPointerCapture && boostBtn.setPointerCapture(e.pointerId);
+        });
+        const off = () => { btnBoost = false; };
+        boostBtn.addEventListener('pointerup', off);
+        boostBtn.addEventListener('pointercancel', off);
+        boostBtn.addEventListener('pointerleave', off);
+    })();
 
     document.addEventListener('keydown', e => {
         if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
@@ -742,6 +836,9 @@
         if (state !== 'running') return;
         const dt = Math.min(0.05, (t - lastT) / 1000 || 0.016);
         lastT = t;
+
+        elapsed += dt;
+        if ((elapsed | 0) !== lastSec) { lastSec = elapsed | 0; syncFsHud(); }
 
         readKeys();
         for (const s of npcs) aiThink(s, dt);
