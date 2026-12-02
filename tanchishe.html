@@ -110,9 +110,13 @@
             
             <div class="space-y-4">
                 <!-- 游戏画布 -->
-                <div class="bg-dark rounded-xl border border-gray-700 p-2 relative">
+                <div class="bg-dark rounded-xl border border-gray-700 p-2 relative w-fit mx-auto">
                     <canvas id="snakeCanvas" width="280" height="280" class="rounded-lg mx-auto block w-full max-w-[280px]"></canvas>
                     <div id="overlay" class="absolute inset-0 hidden bg-black/75 backdrop-blur-sm rounded-xl flex-col items-center justify-center gap-2 p-6 text-center"></div>
+                    <!-- 虚拟摇杆（手机 / 触屏，鼠标可直接转向） -->
+                    <div id="joyPad" class="absolute left-3 bottom-3 w-24 h-24 rounded-full border-2 border-gold/50 bg-black/40 backdrop-blur-sm touch-none select-none" aria-label="摇杆">
+                        <div id="joyKnob" class="absolute left-1/2 top-1/2 w-10 h-10 -ml-5 -mt-5 rounded-full bg-gold/80 shadow-lg pointer-events-none"></div>
+                    </div>
                 </div>
 
                 <!-- 数据面板 -->
@@ -152,14 +156,6 @@
                     <button onclick="restartGame()" class="border border-gold/60 text-gold py-2.5 rounded-xl font-medium hover:bg-gold/10 transition-colors">重新开始</button>
                 </div>
 
-                <!-- 移动端方向按键（手机 / 平板自动显示） -->
-                <div class="dpad" aria-label="方向控制">
-                    <button class="dpad-btn dpad-up"    onclick="setDirection('up')"    aria-label="向上"><i class="fa-solid fa-arrow-up"></i></button>
-                    <button class="dpad-btn dpad-left"  onclick="setDirection('left')"  aria-label="向左"><i class="fa-solid fa-arrow-left"></i></button>
-                    <button class="dpad-btn dpad-down"  onclick="setDirection('down')"  aria-label="向下"><i class="fa-solid fa-arrow-down"></i></button>
-                    <button class="dpad-btn dpad-right" onclick="setDirection('right')" aria-label="向右"><i class="fa-solid fa-arrow-right"></i></button>
-                </div>
-
                 <!-- 全站排行榜 -->
                 <div class="bg-dark/60 rounded-xl p-3">
                     <div class="flex items-center justify-between mb-2">
@@ -172,7 +168,7 @@
                 </div>
 
                 <div class="text-xs text-gray-500 text-center">
-                    方向键 / WASD 任意方向转向；手机在棋盘上拖动即摇杆；空格暂停
+                    鼠标在棋盘上移动即转向；←/→ 或 A/D 连续转弯；手机拖左下摇杆；空格暂停
                 </div>
             </div>
         </div>
@@ -555,12 +551,18 @@
 
     function readKeys() {
         if (!player || state !== 'running') return;
-        let vx = 0, vy = 0;
-        if (keys.has('ArrowLeft') || keys.has('a')) vx -= 1;
-        if (keys.has('ArrowRight') || keys.has('d')) vx += 1;
-        if (keys.has('ArrowUp') || keys.has('w')) vy -= 1;
-        if (keys.has('ArrowDown') || keys.has('s')) vy += 1;
-        if (vx || vy) player.desired = Math.atan2(vy, vx);
+        // ←/→ 或 A/D：连续转弯（不是 4 向，按住就一直转，可以原地兜圈）
+        let rot = 0;
+        if (keys.has('ArrowLeft') || keys.has('a')) rot -= 1;
+        if (keys.has('ArrowRight') || keys.has('d')) rot += 1;
+        if (rot) player.desired = player.heading + rot * Math.PI / 2;
+    }
+
+    // 蛇头在画面上的坐标（用于鼠标跟随）
+    function headScreen() {
+        const { cx, cy } = camPos();
+        const p = align(player);
+        return { x: p.x - cx, y: p.y - cy };
     }
 
     // 手机：在画布上拖 = 摇杆
@@ -581,6 +583,43 @@
     });
     canvas.addEventListener('pointerup', () => { joystick = null; });
     canvas.addEventListener('pointerleave', () => { joystick = null; });
+
+    // 桌面端：鼠标在棋盘上移动即可任意角度转向
+    canvas.addEventListener('mousemove', e => {
+        if (!player || state !== 'running') return;
+        const p = canvasPos(e);
+        const hp = headScreen();
+        const dx = p.x - hp.x, dy = p.y - hp.y;
+        if (Math.hypot(dx, dy) > 5) player.desired = Math.atan2(dy, dx);
+    });
+
+    // 左下角虚拟摇杆（触屏拖拽，任意角度）
+    const joyPad = document.getElementById('joyPad');
+    const joyKnob = document.getElementById('joyKnob');
+    let joyOn = false;
+
+    function joyApply(e) {
+        const r = joyPad.getBoundingClientRect();
+        let dx = e.clientX - (r.left + r.width / 2);
+        let dy = e.clientY - (r.top + r.height / 2);
+        const max = r.width / 2 - 16;
+        const d = Math.hypot(dx, dy) || 1;
+        if (d > max) { dx = dx / d * max; dy = dy / d * max; }
+        joyKnob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+        if (d > 7 && player && state === 'running') player.desired = Math.atan2(dy, dx);
+    }
+    if (joyPad && joyKnob) {
+        joyPad.addEventListener('pointerdown', e => {
+            e.preventDefault();
+            joyOn = true;
+            joyPad.setPointerCapture && joyPad.setPointerCapture(e.pointerId);
+            joyApply(e);
+        });
+        joyPad.addEventListener('pointermove', e => { if (joyOn) joyApply(e); });
+        const joyEnd = () => { joyOn = false; joyKnob.style.transform = 'translate(0,0)'; };
+        joyPad.addEventListener('pointerup', joyEnd);
+        joyPad.addEventListener('pointercancel', joyEnd);
+    }
 
     // ==================== 流程 ====================
     function startGame() {
@@ -812,7 +851,7 @@
     updateHUD();
     showOverlay(
         '<div class="text-xl font-bold text-gold mb-1">黑金贪吃蛇</div>' +
-        '<div class="text-gray-400 text-xs leading-5">世界 ' + WORLD + '×' + WORLD + '，相机跟随滚动<br>吃金苹果 +10 分；躲开墙、自己和其他蛇</div>',
+        '<div class="text-gray-400 text-xs leading-5">世界 ' + WORLD + '×' + WORLD + '，相机跟随滚动<br>鼠标 / ←→ / 摇杆 任意角度转向<br>吃金苹果 +10 分；躲开墙、自己和其他蛇</div>',
         '开始游戏'
     );
     loadRank();
