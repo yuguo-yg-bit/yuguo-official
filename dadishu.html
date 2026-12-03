@@ -19,11 +19,16 @@
                     },
                     animation: {
                         'breath': 'breath 4s ease-in-out infinite',
+                        'pop': 'pop .3s cubic-bezier(.34,1.56,.64,1)',
                     },
                     keyframes: {
                         breath: {
                             '0%, 100%': { boxShadow: '0 0 12px rgba(255,215,0,0.3)' },
                             '50%': { boxShadow: '0 0 20px rgba(255,215,0,0.6)' },
+                        },
+                        pop: {
+                            '0%': { transform: 'scale(.5) translateY(20px)', opacity: 0 },
+                            '100%': { transform: 'scale(1) translateY(0)', opacity: 1 },
                         }
                     }
                 }
@@ -35,134 +40,406 @@
             .text-shadow { text-shadow: 0 0 10px rgba(255,215,0,0.5); }
             .glow { box-shadow: 0 0 15px rgba(255,215,0,0.3); animation: breath 4s ease-in-out infinite; }
             .card-hover { transition: all .3s ease; }
-            .card-hover:hover { transform: translateY(-4px); border-color: #FFD700; }
+            .card-hover:hover { border-color: #FFD700; }
         }
     </style>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { background: #0A0A0A; color: #fff; font-family: system-ui, -apple-system, sans-serif; }
+        body { background: #0A0A0A; color: #fff; font-family: system-ui, -apple-system, sans-serif; min-height: 100vh; overflow-x: hidden; }
         ::-webkit-scrollbar { width: 8px; }
         ::-webkit-scrollbar-track { background: #0A0A0A; }
         ::-webkit-scrollbar-thumb { background: #FFD700; border-radius: 4px; }
+        #fxCanvas { position: fixed; inset: 0; pointer-events: none; z-index: 9999; }
+
+        .hole { position: relative; overflow: hidden; background: radial-gradient(ellipse at 50% 30%, #1c1c1c 0%, #0d0d0d 70%); }
+        .hole::after { content: ''; position: absolute; left: 8%; right: 8%; bottom: 6px; height: 12px; background: radial-gradient(ellipse, #000 0%, transparent 70%); z-index: 3; pointer-events: none; }
+        .mole { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%) translateY(110%); transition: transform .18s cubic-bezier(.34,1.56,.64,1); width: 68%; z-index: 2; cursor: pointer; user-select: none; }
+        .mole.up { transform: translateX(-50%) translateY(0); }
+        .mole svg { width: 100%; height: auto; display: block; filter: drop-shadow(0 4px 6px rgba(0,0,0,.6)); }
+        .mole.gold svg { filter: drop-shadow(0 0 10px rgba(255,215,0,.8)); }
+        .mole.bomb svg { filter: drop-shadow(0 0 8px rgba(255,80,80,.6)); }
+        .mole.hit { animation: hitPop .25s ease-out forwards; }
+        @keyframes hitPop { 0%{ transform:translateX(-50%) scale(1); } 50%{ transform:translateX(-50%) scale(1.25) rotate(-8deg); } 100%{ transform:translateX(-50%) scale(0) rotate(15deg); opacity:0; } }
+
+        .float-score { position: absolute; left: 50%; top: 30%; transform: translateX(-50%); font-weight: 800; font-size: 1rem; pointer-events: none; z-index: 5; animation: floatScore .75s ease-out forwards; text-shadow: 0 0 8px currentColor; }
+        @keyframes floatScore { 0%{ opacity:1; transform:translateX(-50%) translateY(0); } 100%{ opacity:0; transform:translateX(-50%) translateY(-40px); } }
+        .combo-bump { animation: comboBump .3s ease-out; }
+        @keyframes comboBump { 0%{ transform:scale(1); } 50%{ transform:scale(1.4); color:#fff; } 100%{ transform:scale(1); } }
+        .time-low { color: #ff6b6b !important; animation: pulse .6s infinite; }
+        @keyframes pulse { 0%,100%{ opacity:1; } 50%{ opacity:.5; } }
     </style>
 </head>
 <body>
-    <!-- 导航栏（和前两个游戏完全一致） -->
-    <nav class="fixed top-0 left-0 w-full py-4 px-6 bg-dark/90 backdrop-blur-md border-b border-border z-50">
-        <div class="max-w-6xl mx-auto flex items-center justify-between">
-            <a href="index.html" class="flex items-center gap-2 text-xl font-bold text-gold text-shadow">
-                <i class="fa-solid fa-atom text-gold text-2xl"></i>玉国科技
-            </a>
-            <div class="flex items-center gap-4">
-                <a href="index.html" class="text-sm text-gray-400 hover:text-gold transition-colors">返回首页</a>
-                <a href="guess.html" class="text-sm text-gray-400 hover:text-gold transition-colors">猜数字</a>
-                <a href="snake.html" class="text-sm text-gray-400 hover:text-gold transition-colors">贪吃蛇</a>
-            </div>
-        </div>
-    </nav>
+<canvas id="fxCanvas"></canvas>
 
-    <!-- 打地鼠游戏主区域 -->
-    <main class="pt-32 pb-20 px-6 min-h-screen flex items-center justify-center">
-        <div class="w-full max-w-md bg-card rounded-2xl border border-border p-8 card-hover">
-            <div class="w-16 h-16 rounded-full bg-gold/10 flex items-center justify-center mx-auto mb-6">
+<!-- 导航栏 -->
+<nav class="fixed top-0 left-0 w-full py-4 px-6 bg-dark/90 backdrop-blur-md border-b border-border z-50">
+    <div class="max-w-6xl mx-auto flex items-center justify-between">
+        <a href="index.html" class="flex items-center gap-2 text-xl font-bold text-gold text-shadow">
+            <i class="fa-solid fa-atom text-gold text-2xl"></i>玉国科技
+        </a>
+        <div class="flex items-center gap-4">
+            <a href="caishuzi.html" class="text-sm text-gray-400 hover:text-gold transition-colors">猜数字</a>
+            <a href="tanchishe.html" class="text-sm text-gray-400 hover:text-gold transition-colors">贪吃蛇</a>
+            <a href="index.html" class="text-sm text-gray-400 hover:text-gold transition-colors">返回首页</a>
+        </div>
+    </div>
+</nav>
+
+<main class="pt-28 pb-20 px-6">
+    <div class="max-w-xl mx-auto">
+        <!-- 标题 -->
+        <div class="text-center mb-6">
+            <div class="w-16 h-16 rounded-full bg-gold/10 flex items-center justify-center mx-auto mb-4 glow">
                 <i class="fa-solid fa-hammer text-gold text-3xl"></i>
             </div>
-            <h1 class="text-2xl font-bold text-center mb-3">趣味打地鼠</h1>
-            <p class="text-gray-400 text-sm text-center mb-8">点击出现的金色地鼠，反应越快得分越高</p>
-            
-            <div class="space-y-6">
-                <!-- 地鼠网格 -->
-                <div id="moleGrid" class="grid grid-cols-3 gap-3">
-                    <div onclick="hitMole(0)" class="h-16 bg-dark rounded-xl border border-gray-700 flex items-center justify-center cursor-pointer hover:bg-gold/5 transition-colors"></div>
-                    <div onclick="hitMole(1)" class="h-16 bg-dark rounded-xl border border-gray-700 flex items-center justify-center cursor-pointer hover:bg-gold/5 transition-colors"></div>
-                    <div onclick="hitMole(2)" class="h-16 bg-dark rounded-xl border border-gray-700 flex items-center justify-center cursor-pointer hover:bg-gold/5 transition-colors"></div>
-                    <div onclick="hitMole(3)" class="h-16 bg-dark rounded-xl border border-gray-700 flex items-center justify-center cursor-pointer hover:bg-gold/5 transition-colors"></div>
-                    <div onclick="hitMole(4)" class="h-16 bg-dark rounded-xl border border-gray-700 flex items-center justify-center cursor-pointer hover:bg-gold/5 transition-colors"></div>
-                    <div onclick="hitMole(5)" class="h-16 bg-dark rounded-xl border border-gray-700 flex items-center justify-center cursor-pointer hover:bg-gold/5 transition-colors"></div>
-                    <div onclick="hitMole(6)" class="h-16 bg-dark rounded-xl border border-gray-700 flex items-center justify-center cursor-pointer hover:bg-gold/5 transition-colors"></div>
-                    <div onclick="hitMole(7)" class="h-16 bg-dark rounded-xl border border-gray-700 flex items-center justify-center cursor-pointer hover:bg-gold/5 transition-colors"></div>
-                    <div onclick="hitMole(8)" class="h-16 bg-dark rounded-xl border border-gray-700 flex items-center justify-center cursor-pointer hover:bg-gold/5 transition-colors"></div>
-                </div>
-                
-                <!-- 得分显示 -->
-                <div class="bg-dark/60 rounded-xl p-3 flex justify-between items-center">
-                    <span class="text-sm text-gray-300">当前积分</span>
-                    <span id="scoreDisplay" class="text-gold font-bold text-lg">0</span>
-                </div>
-                
-                <!-- 重新开始按钮 -->
-                <button 
-                    onclick="restartGame()"
-                    class="w-full bg-gold text-black py-3 rounded-xl font-medium glow hover:bg-gold/90 transition-colors transform hover:scale-[1.02] active:scale-[0.98]"
-                >
-                    重新开始游戏
-                </button>
-                
-                <div class="text-xs text-gray-500 text-center">
-                    提示：地鼠随机出现，点击越快得分越高，无时间限制
-                </div>
+            <h1 class="text-3xl font-bold text-gold text-shadow mb-2">趣味打地鼠</h1>
+            <p class="text-gray-400 text-sm">60 秒手速挑战，连击越高分越多</p>
+        </div>
+
+        <!-- 状态栏 -->
+        <div class="grid grid-cols-4 gap-2 mb-5 text-center">
+            <div class="bg-card border border-border rounded-xl py-3">
+                <div class="text-xs text-gray-500 mb-1">时间</div>
+                <div id="timeLeft" class="text-xl font-bold text-gold">60</div>
+            </div>
+            <div class="bg-card border border-border rounded-xl py-3">
+                <div class="text-xs text-gray-500 mb-1">得分</div>
+                <div id="scoreDisplay" class="text-xl font-bold text-gold">0</div>
+            </div>
+            <div class="bg-card border border-border rounded-xl py-3">
+                <div class="text-xs text-gray-500 mb-1">连击</div>
+                <div id="comboDisplay" class="text-xl font-bold text-gold">0</div>
+            </div>
+            <div class="bg-card border border-border rounded-xl py-3">
+                <div class="text-xs text-gray-500 mb-1">最高</div>
+                <div id="myBest" class="text-xl font-bold text-gold">0</div>
             </div>
         </div>
-    </main>
 
-    <!-- 底部信息 -->
-    <footer class="py-6 text-center text-sm text-gray-500 border-t border-border bg-darker">
-        <p>© 2025 玉国科技 | 黑金风格小游戏</p>
-    </footer>
+        <!-- 目标说明 -->
+        <div class="flex justify-center gap-4 mb-5 text-xs">
+            <span class="flex items-center gap-1"><span class="inline-block w-3 h-3 rounded-full bg-yellow-400"></span>金鼠 +30</span>
+            <span class="flex items-center gap-1"><span class="inline-block w-3 h-3 rounded-full bg-amber-700"></span>地鼠 +10</span>
+            <span class="flex items-center gap-1"><span class="inline-block w-3 h-3 rounded-full bg-red-500"></span>炸弹 −20</span>
+        </div>
 
-    <script>
-        let score = 0;
-        let currentMole = -1;
-        let moleTimer;
-        const moleTiles = document.querySelectorAll('#moleGrid > div');
-        const scoreDisplay = document.getElementById('scoreDisplay');
+        <!-- 地鼠网格 -->
+        <div id="moleGrid" class="grid grid-cols-3 gap-3 mb-5">
+            <div class="hole h-24 rounded-xl border border-border" data-i="0"></div>
+            <div class="hole h-24 rounded-xl border border-border" data-i="1"></div>
+            <div class="hole h-24 rounded-xl border border-border" data-i="2"></div>
+            <div class="hole h-24 rounded-xl border border-border" data-i="3"></div>
+            <div class="hole h-24 rounded-xl border border-border" data-i="4"></div>
+            <div class="hole h-24 rounded-xl border border-border" data-i="5"></div>
+            <div class="hole h-24 rounded-xl border border-border" data-i="6"></div>
+            <div class="hole h-24 rounded-xl border border-border" data-i="7"></div>
+            <div class="hole h-24 rounded-xl border border-border" data-i="8"></div>
+        </div>
 
-        // 开始游戏
-        function startGame() {
-            score = 0;
-            currentMole = -1;
-            scoreDisplay.textContent = score;
-            clearInterval(moleTimer);
-            moleTimer = setInterval(showMole, 1200);
+        <!-- 开始按钮 -->
+        <button id="startBtn" onclick="startGame()" class="w-full bg-gold text-black py-3 rounded-xl font-bold glow hover:bg-gold/90 transition-colors transform hover:scale-[1.01] active:scale-[0.99] mb-5">
+            开始挑战
+        </button>
+
+        <!-- 排行榜 -->
+        <div class="bg-card rounded-2xl border border-border p-5">
+            <h3 class="text-sm font-bold text-gold mb-4"><i class="fa-solid fa-trophy mr-2"></i>全站排行榜 · 打地鼠</h3>
+            <ol id="rankList" class="space-y-2 text-sm">
+                <li class="text-gray-500 text-xs">加载中...</li>
+            </ol>
+            <div class="mt-4 pt-3 border-t border-border text-xs text-gray-600 text-center" id="rankTip"></div>
+        </div>
+    </div>
+</main>
+
+<!-- 结算遮罩 -->
+<div id="overlay" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-[100] hidden items-center justify-center px-6">
+    <div class="bg-card rounded-2xl border-2 border-gold p-8 max-w-sm w-full text-center">
+        <div id="ovIcon" class="text-6xl mb-4 leading-none" style="color:#FFD700">★</div>
+        <div id="ovTitle" class="text-2xl font-bold text-gold mb-2">时间到！</div>
+        <div id="ovDesc" class="text-gray-300 text-sm mb-6"></div>
+        <button onclick="startGame()" class="px-8 py-2 rounded-lg bg-gold text-black font-medium hover:bg-gold/90 transition-colors">再来一局</button>
+    </div>
+</div>
+
+<footer class="py-6 text-center text-sm text-gray-500 border-t border-border bg-darker">
+    <p>© 2026 玉国科技 | 黑金风格小游戏</p>
+</footer>
+
+<script src="db.js"></script>
+<script>
+    // ==================== 地鼠 SVG ====================
+    const MOLE_SVG = {
+        gold: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+            <ellipse cx="50" cy="82" rx="34" ry="14" fill="#8a6500"/>
+            <path d="M18 55 Q18 20 50 20 Q82 20 82 55 Q82 88 50 88 Q18 88 18 55Z" fill="#FFD700"/>
+            <circle cx="26" cy="30" r="9" fill="#FFC107"/><circle cx="74" cy="30" r="9" fill="#FFC107"/>
+            <circle cx="38" cy="52" r="4.5" fill="#3a2a00"/><circle cx="62" cy="52" r="4.5" fill="#3a2a00"/>
+            <circle cx="39.5" cy="50.5" r="1.5" fill="#fff"/><circle cx="63.5" cy="50.5" r="1.5" fill="#fff"/>
+            <ellipse cx="50" cy="68" rx="13" ry="10" fill="#fff8dc"/>
+            <ellipse cx="50" cy="63" rx="5" ry="3.5" fill="#c48a00"/>
+            <path d="M44 72 Q50 78 56 72" stroke="#c48a00" stroke-width="2" fill="none" stroke-linecap="round"/>
+        </svg>`,
+        normal: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+            <ellipse cx="50" cy="82" rx="34" ry="14" fill="#3a2412"/>
+            <path d="M18 55 Q18 20 50 20 Q82 20 82 55 Q82 88 50 88 Q18 88 18 55Z" fill="#8d5a2b"/>
+            <circle cx="26" cy="30" r="9" fill="#a9713a"/><circle cx="74" cy="30" r="9" fill="#a9713a"/>
+            <circle cx="38" cy="52" r="4.5" fill="#2b1a0a"/><circle cx="62" cy="52" r="4.5" fill="#2b1a0a"/>
+            <circle cx="39.5" cy="50.5" r="1.5" fill="#fff"/><circle cx="63.5" cy="50.5" r="1.5" fill="#fff"/>
+            <ellipse cx="50" cy="68" rx="13" ry="10" fill="#e8c9a0"/>
+            <ellipse cx="50" cy="63" rx="5" ry="3.5" fill="#5a3a1a"/>
+            <path d="M44 72 Q50 78 56 72" stroke="#5a3a1a" stroke-width="2" fill="none" stroke-linecap="round"/>
+        </svg>`,
+        bomb: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+            <path d="M52 22 Q62 10 72 16" stroke="#aaa" stroke-width="3" fill="none"/>
+            <circle cx="74" cy="14" r="5" fill="#ff6b6b"/>
+            <circle cx="50" cy="56" r="32" fill="#1c1c1c"/>
+            <circle cx="40" cy="46" r="7" fill="#555" opacity=".5"/>
+            <circle cx="38" cy="54" r="4.5" fill="#ff5252"/><circle cx="62" cy="54" r="4.5" fill="#ff5252"/>
+            <path d="M40 68 Q50 62 60 68" stroke="#ff5252" stroke-width="3" fill="none" stroke-linecap="round"/>
+            <text x="50" y="88" text-anchor="middle" font-size="12" fill="#ff5252" font-weight="bold">BOOM</text>
+        </svg>`
+    };
+
+    // ==================== 状态 ====================
+    const GAME_TIME = 60;
+    let state = 'idle', score = 0, combo = 0, maxCombo = 0, timeLeft = GAME_TIME;
+    let currentMole = -1, currentType = '', moleTimer = null, tickTimer = null, spawnTimer = null;
+    const holes = Array.from(document.querySelectorAll('#moleGrid .hole'));
+    const els = {
+        time: document.getElementById('timeLeft'),
+        score: document.getElementById('scoreDisplay'),
+        combo: document.getElementById('comboDisplay'),
+        myBest: document.getElementById('myBest'),
+        rankList: document.getElementById('rankList'),
+        rankTip: document.getElementById('rankTip'),
+        overlay: document.getElementById('overlay'),
+        ovIcon: document.getElementById('ovIcon'),
+        ovTitle: document.getElementById('ovTitle'),
+        ovDesc: document.getElementById('ovDesc'),
+        startBtn: document.getElementById('startBtn')
+    };
+
+    function maskPhone(p) { p = String(p || ''); return p.length >= 7 ? p.slice(0,3) + '****' + p.slice(-4) : p; }
+    function loggedIn() { try { return !!(window.YGDb && YGDb.currentUser()); } catch(e) { return false; } }
+
+    // ==================== 游戏流程 ====================
+    function startGame() {
+        clearAllTimers();
+        state = 'running';
+        score = 0; combo = 0; maxCombo = 0; timeLeft = GAME_TIME;
+        currentMole = -1; currentType = '';
+        els.score.textContent = '0';
+        els.combo.textContent = '0';
+        els.time.textContent = GAME_TIME;
+        els.time.classList.remove('time-low');
+        els.startBtn.textContent = '重新开始';
+        hideOverlay();
+        holes.forEach(h => { h.querySelector('.mole')?.remove(); });
+        loadMyBest(); loadRank();
+
+        // 倒计时
+        tickTimer = setInterval(() => {
+            timeLeft--;
+            els.time.textContent = Math.max(0, timeLeft);
+            if (timeLeft <= 10) els.time.classList.add('time-low');
+            if (timeLeft <= 0) endGame();
+        }, 1000);
+
+        scheduleSpawn();
+    }
+
+    function scheduleSpawn() {
+        clearTimeout(spawnTimer);
+        // 随剩余时间减少，弹出间隔从 900ms 缩到 380ms
+        const progress = 1 - timeLeft / GAME_TIME;
+        const interval = Math.round(900 - progress * 520) + Math.random() * 200;
+        spawnTimer = setTimeout(() => {
+            if (state !== 'running') return;
+            showMole();
+            scheduleSpawn();
+        }, interval);
+    }
+
+    function showMole() {
+        clearMole();
+        const idx = Math.floor(Math.random() * holes.length);
+        const r = Math.random();
+        currentType = r < 0.18 ? 'gold' : r < 0.32 ? 'bomb' : 'normal';
+        currentMole = idx;
+
+        const mole = document.createElement('div');
+        mole.className = 'mole ' + currentType;
+        mole.innerHTML = MOLE_SVG[currentType];
+        mole.onclick = (e) => { e.stopPropagation(); hitMole(idx); };
+        holes[idx].appendChild(mole);
+        requestAnimationFrame(() => mole.classList.add('up'));
+
+        // 停留时间也随进度缩短
+        const progress = 1 - timeLeft / GAME_TIME;
+        const stay = Math.round(1000 - progress * 420);
+        moleTimer = setTimeout(() => { if (currentMole === idx) clearMole(); }, stay);
+    }
+
+    function clearMole() {
+        clearTimeout(moleTimer);
+        if (currentMole >= 0) {
+            const m = holes[currentMole]?.querySelector('.mole');
+            if (m && !m.classList.contains('hit')) m.remove();
         }
+        currentMole = -1;
+        currentType = '';
+    }
 
-        // 显示地鼠
-        function showMole() {
-            // 隐藏上一个地鼠
-            if (currentMole !== -1) {
-                moleTiles[currentMole].innerHTML = '';
+    function hitMole(idx) {
+        if (state !== 'running' || idx !== currentMole) return;
+        const hole = holes[idx];
+        const mole = hole.querySelector('.mole');
+        if (!mole || mole.classList.contains('hit')) return;
+
+        let delta = 0, color = '#FFD700', text = '';
+        if (currentType === 'bomb') {
+            delta = -20;
+            combo = 0;
+            color = '#ff5252';
+            text = '-20';
+            els.combo.textContent = '0';
+        } else {
+            const base = currentType === 'gold' ? 30 : 10;
+            combo++;
+            maxCombo = Math.max(maxCombo, combo);
+            const bonus = Math.min(combo - 1, 10) * 2; // 连击加成，最多 +20
+            delta = base + bonus;
+            color = currentType === 'gold' ? '#FFD700' : '#ffc107';
+            text = '+' + delta + (combo > 1 ? ' x' + combo : '');
+            els.combo.textContent = combo;
+            els.combo.classList.remove('combo-bump');
+            void els.combo.offsetWidth;
+            els.combo.classList.add('combo-bump');
+        }
+        score = Math.max(0, score + delta);
+        els.score.textContent = score;
+
+        // 飘分
+        const f = document.createElement('div');
+        f.className = 'float-score';
+        f.style.color = color;
+        f.textContent = text;
+        hole.appendChild(f);
+        setTimeout(() => f.remove(), 750);
+
+        // 击中动画后清除
+        mole.classList.add('hit');
+        currentMole = -1;
+        setTimeout(() => { mole.remove(); }, 250);
+    }
+
+    function endGame() {
+        state = 'over';
+        clearAllTimers();
+        clearMole();
+        holes.forEach(h => h.querySelector('.mole')?.remove());
+
+        // 本地最高
+        const local = Number(localStorage.getItem('moleBestLocal') || 0);
+        const best = Math.max(local, score);
+        if (score > local) localStorage.setItem('moleBestLocal', String(score));
+
+        els.ovIcon.textContent = score >= 300 ? '★' : '◆';
+        els.ovIcon.style.color = '#FFD700';
+        els.ovTitle.textContent = '时间到！';
+        els.ovDesc.innerHTML = '本局得分 <span class="text-gold font-bold">' + score + '</span> · 最高连击 <span class="text-gold font-bold">' + maxCombo + '</span><br>历史最高 <span class="text-gold font-bold">' + best + '</span>' + (loggedIn() ? ' · 已上报排行榜' : ' · 未登录，不计入排行');
+        showOverlay();
+        if (score > 0) fireConfetti();
+        if (loggedIn() && score > 0) reportScore(score);
+        loadMyBest();
+    }
+
+    function clearAllTimers() {
+        clearInterval(tickTimer);
+        clearTimeout(spawnTimer);
+        clearTimeout(moleTimer);
+    }
+
+    // ==================== 排行榜 ====================
+    async function loadMyBest() {
+        try {
+            if (!window.YGDb) { els.myBest.textContent = Number(localStorage.getItem('moleBestLocal') || 0); return; }
+            const u = YGDb.currentUser();
+            els.myBest.textContent = u ? (await YGDb.Score.myBest('mole', u.phone)) : (Number(localStorage.getItem('moleBestLocal') || 0));
+        } catch (e) { els.myBest.textContent = Number(localStorage.getItem('moleBestLocal') || 0); }
+    }
+    async function reportScore(score) {
+        try {
+            if (!window.YGDb) return;
+            const u = YGDb.currentUser();
+            if (!u || !u.phone) return;
+            await YGDb.Score.report('mole', u.phone, score);
+            await loadRank();
+        } catch (e) { }
+    }
+    async function loadRank() {
+        try {
+            if (!window.YGDb) throw new Error('no db');
+            const rows = await YGDb.Score.top('mole', 10);
+            if (!rows.length) {
+                els.rankList.innerHTML = '<li class="text-gray-500 text-xs">暂无上榜记录，快来抢第一</li>';
+            } else {
+                const me = YGDb.currentUser();
+                els.rankList.innerHTML = rows.map((r, i) => {
+                    const mine = me && String(me.phone) === String(r.phone);
+                    const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : (i + 1) + '.';
+                    return '<li class="flex justify-between ' + (mine ? 'text-gold font-semibold' : '') + '">' +
+                        '<span class="text-gray-400">' + medal + ' ' + maskPhone(r.phone) + (mine ? ' (我)' : '') + '</span>' +
+                        '<span class="text-gold">' + r.best + '</span></li>';
+                }).join('');
             }
-            // 随机生成新地鼠位置
-            currentMole = Math.floor(Math.random() * 9);
-            moleTiles[currentMole].innerHTML = '<i class="fa-solid fa-circle text-gold text-2xl"></i>';
-            // 定时隐藏地鼠
-            setTimeout(() => {
-                if (currentMole !== -1) {
-                    moleTiles[currentMole].innerHTML = '';
-                    currentMole = -1;
-                }
-            }, 900);
+            els.rankTip.textContent = loggedIn() ? '登录用户成绩自动上榜' : '未登录仅记录本机最高分，登录后可上榜';
+        } catch (e) {
+            els.rankList.innerHTML = '<li class="text-gray-500 text-xs">排行榜加载失败</li>';
         }
+    }
 
-        // 击中地鼠
-        function hitMole(index) {
-            if (index === currentMole) {
-                score += 10;
-                scoreDisplay.textContent = score;
-                moleTiles[index].innerHTML = '';
-                currentMole = -1;
-            }
+    function hideOverlay() { els.overlay.classList.add('hidden'); els.overlay.classList.remove('flex'); }
+    function showOverlay() { els.overlay.classList.remove('hidden'); els.overlay.classList.add('flex'); }
+
+    // ==================== 撒花 ====================
+    const fx = document.getElementById('fxCanvas');
+    const ctx = fx.getContext('2d');
+    let particles = [], fxRunning = false;
+    function resizeFx() { fx.width = window.innerWidth; fx.height = window.innerHeight; }
+    resizeFx(); window.addEventListener('resize', resizeFx);
+    function fireConfetti() {
+        const colors = ['#FFD700', '#FFC107', '#FFFFFF', '#FF8F00'];
+        const cx = window.innerWidth / 2, cy = window.innerHeight * 0.35;
+        for (let i = 0; i < 120; i++) {
+            particles.push({
+                x: cx + (Math.random() - .5) * 260, y: cy + (Math.random() - .5) * 100,
+                vx: (Math.random() - .5) * 14, vy: -Math.random() * 12 - 4,
+                size: Math.random() * 7 + 3, color: colors[Math.floor(Math.random() * colors.length)],
+                rot: Math.random() * 360, vr: (Math.random() - .5) * 16, life: 1
+            });
         }
+        if (!fxRunning) { fxRunning = true; requestAnimationFrame(animateFx); }
+    }
+    function animateFx() {
+        ctx.clearRect(0, 0, fx.width, fx.height);
+        particles.forEach(p => {
+            p.x += p.vx; p.y += p.vy; p.vy += .28; p.rot += p.vr; p.life -= .009;
+            ctx.save(); ctx.globalAlpha = Math.max(0, p.life);
+            ctx.translate(p.x, p.y); ctx.rotate(p.rot * Math.PI / 180);
+            ctx.fillStyle = p.color; ctx.fillRect(-p.size/2, -p.size/2, p.size, p.size*1.6);
+            ctx.restore();
+        });
+        particles = particles.filter(p => p.life > 0 && p.y < fx.height + 60);
+        if (particles.length) requestAnimationFrame(animateFx);
+        else { fxRunning = false; ctx.clearRect(0, 0, fx.width, fx.height); }
+    }
 
-        // 重新开始游戏
-        function restartGame() {
-            clearInterval(moleTimer);
-            moleTiles.forEach(tile => tile.innerHTML = '');
-            startGame();
-        }
-
-        // 启动游戏
-        startGame();
-    </script>
+    //  medal emoji 兜底（部分字体不支持时用符号）
+    function rankMedal(i) { return i === 0 ? '1' : i === 1 ? '2' : i === 2 ? '3' : (i + 1) + '.'; }
+    loadMyBest(); loadRank();
+</script>
 </body>
 </html>
