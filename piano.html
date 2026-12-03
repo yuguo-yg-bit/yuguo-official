@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>钢琴块 - 玉国科技</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        dark: '#0A0A0A', darker: '#050505', gold: '#FFD700', card: '#121212', border: '#222222',
+                    },
+                    animation: {
+                        'breath': 'breath 4s ease-in-out infinite',
+                        'pop': 'pop .3s cubic-bezier(.34,1.56,.64,1)',
+                    },
+                    keyframes: {
+                        breath: { '0%,100%': { boxShadow:'0 0 12px rgba(255,215,0,.3)' }, '50%': { boxShadow:'0 0 20px rgba(255,215,0,.6)' } },
+                        pop: { '0%': { transform:'scale(.5)', opacity:0 }, '100%': { transform:'scale(1)', opacity:1 } }
+                    }
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .text-shadow { text-shadow: 0 0 10px rgba(255,215,0,.5); }
+            .glow { box-shadow: 0 0 15px rgba(255,215,0,.3); animation: breath 4s ease-in-out infinite; }
+            .card-hover { transition: all .3s ease; }
+            .card-hover:hover { border-color: #FFD700; }
+        }
+    </style>
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body { background:#0A0A0A; color:#fff; font-family:system-ui,-apple-system,sans-serif; min-height:100vh; overflow-x:hidden; user-select:none; -webkit-user-select:none; }
+        ::-webkit-scrollbar { width:8px; }
+        ::-webkit-scrollbar-track { background:#0A0A0A; }
+        ::-webkit-scrollbar-thumb { background:#FFD700; border-radius:4px; }
+        #gameCanvas { touch-action:none; display:block; width:100%; border-radius:12px; }
+        .diff-btn.active { background:#FFD700; color:#000; border-color:#FFD700; }
+        .diff-btn:not(.active):hover { border-color:#FFD700; color:#FFD700; }
+        .judge { position:absolute; left:50%; top:38%; transform:translateX(-50%); font-weight:800; font-size:1.4rem; pointer-events:none; z-index:10; animation:judgeUp .6s ease-out forwards; text-shadow:0 0 12px currentColor; }
+        @keyframes judgeUp { 0%{opacity:1; transform:translateX(-50%) translateY(0) scale(.8)} 30%{transform:translateX(-50%) translateY(-10px) scale(1.1)} 100%{opacity:0; transform:translateX(-50%) translateY(-40px) scale(1)} }
+        .combo-bump { animation:cb .25s ease-out; }
+        @keyframes cb { 0%{transform:scale(1)} 50%{transform:scale(1.4); color:#fff} 100%{transform:scale(1)} }
+        .sound-toggle { transition:all .2s; }
+    </style>
+</head>
+<body>
+
+<nav class="fixed top-0 left-0 w-full py-4 px-6 bg-dark/90 backdrop-blur-md border-b border-border z-50">
+    <div class="max-w-6xl mx-auto flex items-center justify-between">
+        <a href="index.html" class="flex items-center gap-2 text-xl font-bold text-gold text-shadow">
+            <i class="fa-solid fa-atom text-gold text-2xl"></i>玉国科技
+        </a>
+        <div class="flex items-center gap-4">
+            <a href="caishuzi.html" class="text-sm text-gray-400 hover:text-gold transition-colors">猜数字</a>
+            <a href="tanchishe.html" class="text-sm text-gray-400 hover:text-gold transition-colors">贪吃蛇</a>
+            <a href="dadishu.html" class="text-sm text-gray-400 hover:text-gold transition-colors">打地鼠</a>
+            <a href="index.html" class="text-sm text-gray-400 hover:text-gold transition-colors">返回首页</a>
+        </div>
+    </div>
+</nav>
+
+<main class="pt-28 pb-20 px-6">
+    <div class="max-w-md mx-auto">
+        <!-- 标题 -->
+        <div class="text-center mb-5">
+            <div class="w-16 h-16 rounded-full bg-gold/10 flex items-center justify-center mx-auto mb-3 glow">
+                <i class="fa-solid fa-music text-gold text-3xl"></i>
+            </div>
+            <h1 class="text-3xl font-bold text-gold text-shadow mb-1">钢琴块</h1>
+            <p class="text-gray-400 text-sm">跟着节奏点黑块，别点白块！</p>
+        </div>
+
+        <!-- 难度 + 音效 -->
+        <div class="flex gap-2 mb-4">
+            <button onclick="setDifficulty('easy')" id="diff-easy" class="diff-btn active flex-1 py-2 rounded-xl border border-border bg-card text-sm text-gray-300 transition-colors">简单</button>
+            <button onclick="setDifficulty('normal')" id="diff-normal" class="diff-btn flex-1 py-2 rounded-xl border border-border bg-card text-sm text-gray-300 transition-colors">中等</button>
+            <button onclick="setDifficulty('hard')" id="diff-hard" class="diff-btn flex-1 py-2 rounded-xl border border-border bg-card text-sm text-gray-300 transition-colors">极速</button>
+            <button onclick="toggleSound()" id="soundBtn" title="开关音效" class="sound-toggle px-3 py-2 rounded-xl border border-border bg-card text-gold"><i class="fa-solid fa-volume-up"></i></button>
+        </div>
+
+        <!-- 状态栏 -->
+        <div class="grid grid-cols-3 gap-2 mb-4 text-center">
+            <div class="bg-card border border-border rounded-xl py-2">
+                <div class="text-xs text-gray-500 mb-1">得分</div>
+                <div id="scoreDisplay" class="text-xl font-bold text-gold">0</div>
+            </div>
+            <div class="bg-card border border-border rounded-xl py-2 relative">
+                <div class="text-xs text-gray-500 mb-1">连击</div>
+                <div id="comboDisplay" class="text-xl font-bold text-gold">0</div>
+            </div>
+            <div class="bg-card border border-border rounded-xl py-2">
+                <div class="text-xs text-gray-500 mb-1">最高</div>
+                <div id="bestDisplay" class="text-xl font-bold text-gold">0</div>
+            </div>
+        </div>
+
+        <!-- 游戏区 -->
+        <div class="relative mb-4" style="position:relative;">
+            <canvas id="gameCanvas" width="360" height="480"></canvas>
+            <div id="judgeLayer" class="absolute inset-0 pointer-events-none"></div>
+            <!-- 开始前遮罩 -->
+            <div id="startMask" class="absolute inset-0 bg-black/75 flex flex-col items-center justify-center rounded-xl">
+                <div class="text-5xl mb-3" style="color:#FFD700">♪</div>
+                <div class="text-lg font-bold text-gold mb-1">准备好了吗？</div>
+                <div class="text-xs text-gray-400 mb-5 text-center px-6">点黑块得分 · 点白块或漏块即结束<br>开启声音跟着节奏更带感</div>
+                <button onclick="startGame()" class="px-8 py-2 rounded-lg bg-gold text-black font-bold glow hover:bg-gold/90">开始</button>
+            </div>
+        </div>
+
+        <p class="text-center text-xs text-gray-600 mb-5">点击或触摸黑色方块，越靠下判定越准（Perfect 加分更高）</p>
+
+        <!-- 排行榜 -->
+        <div class="bg-card rounded-2xl border border-border p-5">
+            <h3 class="text-sm font-bold text-gold mb-4"><i class="fa-solid fa-trophy mr-2"></i>全站排行榜 · 钢琴块</h3>
+            <ol id="rankList" class="space-y-2 text-sm">
+                <li class="text-gray-500 text-xs">加载中...</li>
+            </ol>
+            <div class="mt-4 pt-3 border-t border-border text-xs text-gray-600 text-center" id="rankTip"></div>
+        </div>
+    </div>
+</main>
+
+<!-- 结算遮罩 -->
+<div id="overlay" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-[100] hidden items-center justify-center px-6">
+    <div class="bg-card rounded-2xl border-2 border-gold p-8 max-w-sm w-full text-center animate-pop">
+        <div class="text-6xl mb-3" style="color:#FFD700">★</div>
+        <div id="ovTitle" class="text-2xl font-bold text-gold mb-2">游戏结束</div>
+        <div id="ovDesc" class="text-gray-300 text-sm mb-6"></div>
+        <button onclick="startGame()" class="px-8 py-2 rounded-lg bg-gold text-black font-medium hover:bg-gold/90">再来一局</button>
+    </div>
+</div>
+
+<footer class="py-6 text-center text-sm text-gray-500 border-t border-border bg-darker">
+    <p>© 2026 玉国科技 | 黑金风格小游戏</p>
+</footer>
+
+<script src="db.js"></script>
+<script>
+    // ==================== 配置 ====================
+    const DIFFS = {
+        easy:   { speed: 130, interval: 620, label: '简单' },
+        normal: { speed: 200, interval: 460, label: '中等' },
+        hard:   { speed: 285, interval: 330, label: '极速' }
+    };
+    const TRACKS = 4;
+    const NOTES = [261.63, 293.66, 329.63, 392.00]; // C4 D4 E4 G4
+
+    let difficulty = 'easy';
+    let state = 'idle'; // idle | running | over
+    let score = 0, combo = 0, maxCombo = 0, perfectCount = 0;
+    let tiles = [], lastTime = 0, spawnAcc = 0, rafId = null;
+    let soundOn = true, audioCtx = null;
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    const TRACK_W = W / TRACKS;
+    const HIT_LINE = H - 90;   // 判定线：黑块底边到达此处附近点击最佳
+
+    const els = {
+        score: document.getElementById('scoreDisplay'),
+        combo: document.getElementById('comboDisplay'),
+        best: document.getElementById('bestDisplay'),
+        rankList: document.getElementById('rankList'),
+        rankTip: document.getElementById('rankTip'),
+        judgeLayer: document.getElementById('judgeLayer'),
+        startMask: document.getElementById('startMask'),
+        soundBtn: document.getElementById('soundBtn'),
+        overlay: document.getElementById('overlay'),
+        ovTitle: document.getElementById('ovTitle'),
+        ovDesc: document.getElementById('ovDesc')
+    };
+
+    function maskPhone(p) { p=String(p||''); return p.length>=7 ? p.slice(0,3)+'****'+p.slice(-4) : p; }
+    function loggedIn() { try { return !!(window.YGDb && YGDb.currentUser()); } catch(e){ return false; } }
+
+    // ==================== 音效（Web Audio 合成，无第三方依赖）====================
+    function ensureAudio() {
+        if (!audioCtx) {
+            try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){ return null; }
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        return audioCtx;
+    }
+    function playNote(freq, perfect) {
+        if (!soundOn) return;
+        const ac = ensureAudio();
+        if (!ac) return;
+        const t = ac.currentTime;
+        const osc = ac.createOscillator();
+        const osc2 = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = 'sine'; osc2.type = 'triangle';
+        osc.frequency.value = freq; osc2.frequency.value = freq * 2;
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(perfect ? 0.28 : 0.18, t + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+        osc.connect(gain); osc2.connect(gain); gain.connect(ac.destination);
+        osc.start(t); osc2.start(t);
+        osc.stop(t + 0.45); osc2.stop(t + 0.45);
+    }
+    function playFail() {
+        if (!soundOn) return;
+        const ac = ensureAudio(); if (!ac) return;
+        const t = ac.currentTime;
+        const osc = ac.createOscillator(); const gain = ac.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(180, t);
+        osc.frequency.exponentialRampToValueAtTime(60, t + 0.35);
+        gain.gain.setValueAtTime(0.2, t);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
+        osc.connect(gain); gain.connect(ac.destination);
+        osc.start(t); osc.stop(t + 0.4);
+    }
+    function toggleSound() {
+        soundOn = !soundOn;
+        els.soundBtn.innerHTML = soundOn ? '<i class="fa-solid fa-volume-up"></i>' : '<i class="fa-solid fa-volume-xmark"></i>';
+        els.soundBtn.classList.toggle('text-gray-500', !soundOn);
+        if (soundOn) ensureAudio();
+    }
+
+    // ==================== 游戏流程 ====================
+    function setDifficulty(d) {
+        difficulty = d;
+        ['easy','normal','hard'].forEach(x => document.getElementById('diff-'+x).classList.toggle('active', x===d));
+        if (state === 'idle') return;
+        startGame();
+    }
+
+    function startGame() {
+        ensureAudio();
+        state = 'running';
+        score = 0; combo = 0; maxCombo = 0; perfectCount = 0;
+        tiles = []; lastTime = performance.now(); spawnAcc = 0;
+        els.score.textContent = '0';
+        els.combo.textContent = '0';
+        els.startMask.classList.add('hidden');
+        hideOverlay();
+        loadBest(); loadRank();
+        cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(loop);
+    }
+
+    function spawnTile() {
+        // 随机 1~2 条轨道同时出现
+        const count = Math.random() < 0.25 ? 2 : 1;
+        const used = new Set();
+        for (let i=0;i<count;i++) {
+            let t;
+            do { t = Math.floor(Math.random()*TRACKS); } while (used.has(t));
+            used.add(t);
+            tiles.push({ track:t, y:-60, hit:false, scored:false });
+        }
+    }
+
+    function loop(now) {
+        if (state !== 'running') return;
+        const dt = Math.min(now - lastTime, 50);
+        lastTime = now;
+        const cfg = DIFFS[difficulty];
+
+        // 生成
+        spawnAcc += dt;
+        if (spawnAcc >= cfg.interval) { spawnAcc -= cfg.interval; spawnTile(); }
+
+        // 下落 + 漏块检测
+        let missed = false;
+        for (const tile of tiles) {
+            if (tile.hit) continue;
+            tile.y += cfg.speed * (dt / 1000);
+            // 底边超过判定线一定距离视为漏掉
+            if (tile.y + 60 > HIT_LINE + 55) { missed = true; break; }
+        }
+        if (missed) { gameOver('漏掉了一个黑块'); return; }
+
+        draw();
+        rafId = requestAnimationFrame(loop);
+    }
+
+    function draw() {
+        ctx.clearRect(0,0,W,H);
+        // 轨道背景
+        for (let t=0;t<TRACKS;t++) {
+            ctx.fillStyle = t%2===0 ? '#0d0d0d' : '#111';
+            ctx.fillRect(t*TRACK_W, 0, TRACK_W, H);
+            ctx.strokeStyle = '#1f1f1f'; ctx.lineWidth = 1;
+            ctx.strokeRect(t*TRACK_W, 0, TRACK_W, H);
+        }
+        // 判定线
+        ctx.strokeStyle = 'rgba(255,215,0,.35)'; ctx.lineWidth = 2;
+        ctx.setLineDash([6,6]);
+        ctx.beginPath(); ctx.moveTo(0, HIT_LINE+60); ctx.lineTo(W, HIT_LINE+60); ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 方块
+        for (const tile of tiles) {
+            if (tile.hit) continue;
+            const x = tile.track*TRACK_W + 5;
+            const w = TRACK_W - 10;
+            const grad = ctx.createLinearGradient(x, tile.y, x, tile.y+60);
+            grad.addColorStop(0, '#3a3a3a'); grad.addColorStop(1, '#111');
+            ctx.fillStyle = grad;
+            roundRect(ctx, x, tile.y, w, 60, 8); ctx.fill();
+            ctx.strokeStyle = 'rgba(255,215,0,.25)'; ctx.lineWidth = 1;
+            roundRect(ctx, x, tile.y, w, 60, 8); ctx.stroke();
+            // 音符标记
+            ctx.fillStyle = 'rgba(255,215,0,.35)';
+            ctx.font = 'bold 22px system-ui';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('♪', x+w/2, tile.y+30);
+        }
+    }
+
+    function roundRect(c,x,y,w,h,r) {
+        c.beginPath();
+        c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r);
+        c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath();
+    }
+
+    function handleTap(clientX, clientY) {
+        if (state !== 'running') return;
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = W / rect.width, scaleY = H / rect.height;
+        const x = (clientX - rect.left) * scaleX;
+        const y = (clientY - rect.top) * scaleY;
+        const track = Math.floor(x / TRACK_W);
+        if (track < 0 || track >= TRACKS) return;
+
+        // 找到该轨道最靠下、未点击的黑块
+        let target = null;
+        for (const tile of tiles) {
+            if (tile.hit || tile.track !== track) continue;
+            if (!target || tile.y > target.y) target = tile;
+        }
+
+        // 判定：黑块底边需在判定线附近（±45px）
+        if (!target || Math.abs((target.y + 60) - (HIT_LINE + 30)) > 55) {
+            // 点到空白 = 失败
+            playFail();
+            gameOver('点到白块了');
+            return;
+        }
+
+        target.hit = true;
+        const dist = Math.abs((target.y + 60) - (HIT_LINE + 30));
+        const perfect = dist <= 18;
+        combo++; maxCombo = Math.max(maxCombo, combo);
+        const gain = (perfect ? 20 : 10) + Math.min(combo - 1, 20) * 2;
+        score += gain;
+        if (perfect) perfectCount++;
+
+        els.score.textContent = score;
+        els.combo.textContent = combo;
+        els.combo.classList.remove('combo-bump'); void els.combo.offsetWidth; els.combo.classList.add('combo-bump');
+
+        playNote(NOTES[track], perfect);
+        showJudge(perfect ? 'PERFECT +'+gain : 'GOOD +'+gain, perfect ? '#FFD700' : '#8fd3ff');
+    }
+
+    function showJudge(text, color) {
+        const d = document.createElement('div');
+        d.className = 'judge'; d.textContent = text;
+        d.style.color = color;
+        els.judgeLayer.appendChild(d);
+        setTimeout(() => d.remove(), 650);
+    }
+
+    function gameOver(reason) {
+        state = 'over';
+        cancelAnimationFrame(rafId);
+        playFail();
+        const local = Number(localStorage.getItem('pianoBestLocal')||0);
+        const best = Math.max(local, score);
+        if (score > local) localStorage.setItem('pianoBestLocal', String(score));
+        els.ovTitle.textContent = '游戏结束';
+        els.ovDesc.innerHTML = reason + '<br>得分 <span class="text-gold font-bold">'+score+'</span> · 最高连击 <span class="text-gold font-bold">'+maxCombo+'</span><br>PERFECT <span class="text-gold font-bold">'+perfectCount+'</span> 次' + (loggedIn() ? ' · 已上榜' : ' · 未登录不计入排行');
+        showOverlay();
+        if (loggedIn() && score > 0) reportScore(score);
+        loadBest();
+    }
+
+    // ==================== 排行榜 ====================
+    async function loadBest() {
+        try {
+            if (!window.YGDb) { els.best.textContent = Number(localStorage.getItem('pianoBestLocal')||0); return; }
+            const u = YGDb.currentUser();
+            els.best.textContent = u ? (await YGDb.Score.myBest('piano', u.phone)) : (Number(localStorage.getItem('pianoBestLocal')||0));
+        } catch(e) { els.best.textContent = Number(localStorage.getItem('pianoBestLocal')||0); }
+    }
+    async function reportScore(score) {
+        try {
+            if (!window.YGDb) return;
+            const u = YGDb.currentUser(); if (!u||!u.phone) return;
+            await YGDb.Score.report('piano', u.phone, score);
+            await loadRank();
+        } catch(e) {}
+    }
+    async function loadRank() {
+        try {
+            if (!window.YGDb) throw new Error('no db');
+            const rows = await YGDb.Score.top('piano', 10);
+            if (!rows.length) els.rankList.innerHTML = '<li class="text-gray-500 text-xs">暂无上榜记录，快来抢第一</li>';
+            else {
+                const me = YGDb.currentUser();
+                els.rankList.innerHTML = rows.map((r,i) => {
+                    const mine = me && String(me.phone)===String(r.phone);
+                    const medal = i===0?'1':i===1?'2':i===2?'3':(i+1)+'.';
+                    return '<li class="flex justify-between '+(mine?'text-gold font-semibold':'')+'">' +
+                        '<span class="text-gray-400">'+medal+' '+maskPhone(r.phone)+(mine?' (我)':'')+'</span>' +
+                        '<span class="text-gold">'+r.best+'</span></li>';
+                }).join('');
+            }
+            els.rankTip.textContent = loggedIn() ? '登录用户成绩自动上榜' : '未登录仅记录本机最高分，登录后可上榜';
+        } catch(e) { els.rankList.innerHTML = '<li class="text-gray-500 text-xs">排行榜加载失败</li>'; }
+    }
+
+    function hideOverlay() { els.overlay.classList.add('hidden'); els.overlay.classList.remove('flex'); }
+    function showOverlay() { els.overlay.classList.remove('hidden'); els.overlay.classList.add('flex'); }
+
+    // ==================== 输入 ====================
+    canvas.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        handleTap(e.clientX, e.clientY);
+    });
+    window.addEventListener('keydown', e => {
+        if (state !== 'running') return;
+        const map = { '1':0,'2':1,'3':2,'4':3,'d':0,'f':1,'j':2,'k':3 };
+        const k = e.key.toLowerCase();
+        if (map[k] !== undefined) {
+            const track = map[k];
+            const x = track*TRACK_W + TRACK_W/2;
+            const rect = canvas.getBoundingClientRect();
+            const clientX = rect.left + (x/W)*rect.width;
+            const clientY = rect.top + ((HIT_LINE+30)/H)*rect.height;
+            handleTap(clientX, clientY);
+        }
+    });
+
+    // 初始绘制一帧静态棋盘
+    draw();
+    loadBest(); loadRank();
+</script>
+</body>
+</html>
