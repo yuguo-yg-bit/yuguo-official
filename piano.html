@@ -43,7 +43,8 @@
         #gameCanvas.hurt { box-shadow:inset 0 0 60px rgba(255,60,60,.45); }
         .diff-btn.active { background:#FFD700; color:#000; border-color:#FFD700; }
         .diff-btn:not(.active):hover { border-color:#FFD700; color:#FFD700; }
-        .judge { position:absolute; left:50%; top:34%; transform:translateX(-50%); font-weight:800; font-size:1.4rem; pointer-events:none; z-index:10; animation:judgeUp .6s ease-out forwards; text-shadow:0 0 12px currentColor; white-space:nowrap; }
+        .song-btn.active { background:#8b5cf6; color:#fff; border-color:#a78bfa; box-shadow:0 0 10px rgba(167,139,250,.4); }
+        .judge { position:absolute; left:50%; top:30%; transform:translateX(-50%); font-weight:800; font-size:1.35rem; pointer-events:none; z-index:10; animation:judgeUp .6s ease-out forwards; text-shadow:0 0 12px currentColor; white-space:nowrap; }
         @keyframes judgeUp { 0%{opacity:1; transform:translateX(-50%) translateY(0) scale(.8)} 30%{transform:translateX(-50%) translateY(-10px) scale(1.1)} 100%{opacity:0; transform:translateX(-50%) translateY(-40px) scale(1)} }
         .combo-bump { animation:cb .25s ease-out; }
         @keyframes cb { 0%{transform:scale(1)} 50%{transform:scale(1.4); color:#fff} 100%{transform:scale(1)} }
@@ -75,14 +76,21 @@
                 <i class="fa-solid fa-music text-gold text-3xl"></i>
             </div>
             <h1 class="text-3xl font-bold text-gold text-shadow mb-1">钢琴块</h1>
-            <p class="text-gray-400 text-sm">长短琴键跟着节奏点，三次失误才出局</p>
+            <p class="text-gray-400 text-sm">点琴键弹奏名曲，金色长键要按住 3 秒</p>
         </div>
 
-        <div class="flex gap-2 mb-4">
+        <div class="flex gap-2 mb-3">
             <button onclick="setDifficulty('easy')" id="diff-easy" class="diff-btn active flex-1 py-2 rounded-xl border border-border bg-card text-sm text-gray-300 transition-colors">简单</button>
             <button onclick="setDifficulty('normal')" id="diff-normal" class="diff-btn flex-1 py-2 rounded-xl border border-border bg-card text-sm text-gray-300 transition-colors">中等</button>
             <button onclick="setDifficulty('hard')" id="diff-hard" class="diff-btn flex-1 py-2 rounded-xl border border-border bg-card text-sm text-gray-300 transition-colors">极速</button>
             <button onclick="toggleSound()" id="soundBtn" title="开关音效" class="sound-toggle px-3 py-2 rounded-xl border border-border bg-card text-gold"><i class="fa-solid fa-volume-up"></i></button>
+        </div>
+
+        <div class="flex gap-2 items-center mb-4">
+            <span class="text-xs text-gray-500 whitespace-nowrap"><i class="fa-solid fa-compact-disc mr-1"></i>曲目</span>
+            <button onclick="setSong('ode')" id="song-ode" class="song-btn active flex-1 py-1.5 rounded-lg border border-border bg-card text-xs text-gray-300 transition-colors">欢乐颂</button>
+            <button onclick="setSong('elise')" id="song-elise" class="song-btn flex-1 py-1.5 rounded-lg border border-border bg-card text-xs text-gray-300 transition-colors">致爱丽丝</button>
+            <button onclick="setSong('star')" id="song-star" class="song-btn flex-1 py-1.5 rounded-lg border border-border bg-card text-xs text-gray-300 transition-colors">小星星</button>
         </div>
 
         <div class="grid grid-cols-3 gap-2 mb-3 text-center">
@@ -100,7 +108,6 @@
             </div>
         </div>
 
-        <!-- 失误计数：误点 3 次 / 连续漏 3 块 才结束 -->
         <div class="flex justify-between items-center mb-3 px-1 text-xs">
             <div class="text-gray-400">误点白块 <span id="wrongDots"><i class="life-dot"></i><i class="life-dot"></i><i class="life-dot"></i></span></div>
             <div class="text-gray-400">连续漏块 <span id="missDots"><i class="life-dot"></i><i class="life-dot"></i><i class="life-dot"></i></span></div>
@@ -112,12 +119,13 @@
             <div id="startMask" class="absolute inset-0 bg-black/75 flex flex-col items-center justify-center rounded-xl">
                 <div class="text-5xl mb-3" style="color:#FFD700">♪</div>
                 <div class="text-lg font-bold text-gold mb-1">准备好了吗？</div>
-                <div class="text-xs text-gray-400 mb-5 text-center px-6 leading-relaxed">点中琴块得分，长短块都有<br>误点/漏块只扣分，不会立刻结束<br>误点 3 次或连续漏 3 块才出局</div>
+                <div class="text-xs text-gray-400 mb-5 text-center px-6 leading-relaxed">点琴键按顺序弹出名曲旋律<br><span style="color:#FFD700">金色长键按住不放约 3 秒</span><br>误点/漏块只扣分，三次才出局</div>
                 <button onclick="startGame()" class="px-8 py-2 rounded-lg bg-gold text-black font-bold glow hover:bg-gold/90">开始</button>
             </div>
         </div>
 
-        <p class="text-center text-xs text-gray-600 mb-5">点黑块得分（长块分更高）· 误点/漏块扣分 · 点到块边上也算命中</p>
+        <p class="text-center text-xs text-gray-600 mb-2">点中琴键弹出旋律 · 金色长键按住到通过 · 点到块边上也算命中</p>
+        <p class="text-center text-[10px] text-gray-700 mb-5">钢琴音色为 Web Audio 实时合成的公共领域名曲旋律，无外部依赖、无版权问题</p>
 
         <div class="bg-card rounded-2xl border border-border p-5">
             <h3 class="text-sm font-bold text-gold mb-4"><i class="fa-solid fa-trophy mr-2"></i>全站排行榜 · 钢琴块</h3>
@@ -145,34 +153,48 @@
 <script src="db.js"></script>
 <script>
     const DIFFS = {
-        easy:   { speed: 105, interval: 700, label: '简单' },
-        normal: { speed: 165, interval: 520, label: '中等' },
-        hard:   { speed: 235, interval: 390, label: '极速' }
+        easy:   { speed: 165, interval: 520, label: '简单' },
+        normal: { speed: 235, interval: 400, label: '中等' },
+        hard:   { speed: 320, interval: 300, label: '极速' }
     };
-    const TRACKS = 4;
-    const NOTES = [261.63, 293.66, 329.63, 392.00];
-    // 长短不一的琴块（像素高度），越长的块得分越高
-    const LENGTHS = [
-        { h: 46,  bonus: 0,  mark: '♪'  },
-        { h: 78,  bonus: 6,  mark: '♫'  },
-        { h: 112, bonus: 12, mark: '♬'  }
-    ];
-    const TAP_TOL = 26;       // 点击容错：点到块边缘外 26px 内也算命中
-    const WRONG_PENALTY = 15; // 误点白块扣分
-    const MISS_PENALTY = 20;  // 漏块扣分
-    const MAX_WRONG = 3;      // 误点 3 次结束
-    const MAX_MISS = 3;       // 连续漏 3 块结束
+
+    // ==================== 公共领域名曲旋律（音名 -> 频率 Hz）====================
+    const NOTE = { C4:261.63, D4:293.66, E4:329.63, F4:349.23, G4:392.00, A4:440.00, B4:493.88,
+                   C5:523.25, D5:587.33, E5:659.25, F5:698.46, G5:783.99, A5:880.00,
+                   'C#4':277.18, 'D#4':311.13, 'F#4':369.99, 'G#4':415.30, 'A#4':466.16,
+                   'C#5':554.37, 'D#5':622.25, 'F#5':739.99, 'G#5':830.61, 'A#5':932.33 };
+    const SONGS = {
+        ode: { name:'欢乐颂', notes:[
+            'E4','E4','F4','G4','G4','F4','E4','D4','D4','E4','E4','D4','D4',
+            'E4','E4','F4','G4','G4','F4','E4','D4','D4','E4','D4','C4','C4'
+        ]},
+        elise: { name:'致爱丽丝', notes:[
+            'E5','D#5','E5','D#5','E5','B4','D5','C5','A4',
+            'C4','E4','A4','B4','E4','G#4','B4','C5',
+            'E4','E5','D#5','E5','D#5','E5','B4','D5','C5','A4'
+        ]},
+        star: { name:'小星星', notes:[
+            'C4','C4','G4','G4','A4','A4','G4','F4','F4','E4','E4','D4','D4','C4',
+            'G4','G4','F4','F4','E4','E4','D4','G4','G4','F4','F4','E4','E4','D4'
+        ]}
+    };
+
+    const HOLD_MS = 3200; // 金色长键需按住约 3.2 秒
 
     let difficulty = 'easy';
+    let songKey = 'ode';
     let state = 'idle';
     let score = 0, combo = 0, maxCombo = 0, perfectCount = 0;
     let wrongCount = 0, missStreak = 0;
     let tiles = [], lastTime = 0, spawnAcc = 0, rafId = null;
-    let soundOn = true, audioCtx = null;
+    let noteIdx = 0;
+    let holdTile = null;
+    let soundOn = true, audioCtx = null, masterGain = null;
 
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
     const W = canvas.width, H = canvas.height;
+    const TRACKS = 4;
     const TRACK_W = W / TRACKS;
     const HIT_LINE = H - 80;
 
@@ -194,33 +216,55 @@
 
     function maskPhone(p) { p=String(p||''); return p.length>=7 ? p.slice(0,3)+'****'+p.slice(-4) : p; }
     function loggedIn() { try { return !!(window.YGDb && YGDb.currentUser()); } catch(e){ return false; } }
-
     function renderDots() {
-        els.wrongDots.innerHTML = Array.from({length:MAX_WRONG},(_,i)=>'<i class="life-dot'+(i<wrongCount?' lost':'')+'"></i>').join('');
-        els.missDots.innerHTML  = Array.from({length:MAX_MISS},(_,i)=>'<i class="life-dot'+(i<missStreak?' lost':'')+'"></i>').join('');
+        els.wrongDots.innerHTML = Array.from({length:3},(_,i)=>'<i class="life-dot'+(i<wrongCount?' lost':'')+'"></i>').join('');
+        els.missDots.innerHTML  = Array.from({length:3},(_,i)=>'<i class="life-dot'+(i<missStreak?' lost':'')+'"></i>').join('');
     }
 
-    // ==================== 音效（Web Audio 合成，无第三方依赖）====================
+    // ==================== 高保真钢琴音色（Web Audio 合成，无外部依赖）====================
     function ensureAudio() {
         if (!audioCtx) {
-            try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){ return null; }
+            try {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                masterGain = audioCtx.createGain();
+                masterGain.gain.value = 0.5;
+                const delay = audioCtx.createDelay(); delay.delayTime.value = 0.11;
+                const fb = audioCtx.createGain(); fb.gain.value = 0.22;
+                masterGain.connect(audioCtx.destination);
+                masterGain.connect(delay); delay.connect(fb); fb.connect(delay); delay.connect(audioCtx.destination);
+            } catch(e){ return null; }
         }
         if (audioCtx.state === 'suspended') audioCtx.resume();
         return audioCtx;
     }
-    function playNote(freq, perfect) {
-        if (!soundOn) return;
-        const ac = ensureAudio(); if (!ac) return;
+    function playPiano(freq, duration, velocity) {
+        if (!soundOn) return null;
+        const ac = ensureAudio(); if (!ac) return null;
         const t = ac.currentTime;
-        const osc = ac.createOscillator(), osc2 = ac.createOscillator(), gain = ac.createGain();
-        osc.type='sine'; osc2.type='triangle';
-        osc.frequency.value=freq; osc2.frequency.value=freq*2;
-        gain.gain.setValueAtTime(0.0001,t);
-        gain.gain.exponentialRampToValueAtTime(perfect?0.28:0.18,t+0.01);
-        gain.gain.exponentialRampToValueAtTime(0.0001,t+0.42);
-        osc.connect(gain); osc2.connect(gain); gain.connect(ac.destination);
-        osc.start(t); osc2.start(t); osc.stop(t+0.45); osc2.stop(t+0.45);
+        const env = ac.createGain();
+        env.gain.setValueAtTime(0.0001, t);
+        env.gain.exponentialRampToValueAtTime(velocity, t + 0.008);
+        env.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+        env.connect(masterGain);
+        const harmonics = [
+            { mul:1, amp:1.0, type:'sine' },
+            { mul:2, amp:0.38, type:'sine' },
+            { mul:3, amp:0.18, type:'sine' },
+            { mul:4, amp:0.09, type:'triangle' }
+        ];
+        const nodes = [];
+        for (const h of harmonics) {
+            const osc = ac.createOscillator();
+            const g = ac.createGain();
+            osc.type = h.type; osc.frequency.value = freq * h.mul;
+            g.gain.value = h.amp;
+            osc.connect(g); g.connect(env);
+            osc.start(t); osc.stop(t + duration + 0.05);
+            nodes.push(osc);
+        }
+        return { nodes, env, ac };
     }
+    function playNote(freq, perfect) { playPiano(freq, perfect ? 0.9 : 0.65, perfect ? 0.30 : 0.22); }
     function playFail() {
         if (!soundOn) return;
         const ac = ensureAudio(); if (!ac) return;
@@ -238,7 +282,15 @@
         soundOn = !soundOn;
         els.soundBtn.innerHTML = soundOn ? '<i class="fa-solid fa-volume-up"></i>' : '<i class="fa-solid fa-volume-xmark"></i>';
         els.soundBtn.classList.toggle('text-gray-500', !soundOn);
-        if (soundOn) ensureAudio();
+        if (soundOn) ensureAudio(); else stopHoldVoice();
+    }
+    function stopHoldVoice() {
+        if (holdTile && holdTile.voice) {
+            try { holdTile.voice.env.gain.cancelScheduledValues(holdTile.voice.ac.currentTime);
+                  holdTile.voice.env.gain.setTargetAtTime(0.0001, holdTile.voice.ac.currentTime, 0.05);
+                  holdTile.voice.nodes.forEach(n=>{try{n.stop(holdTile.voice.ac.currentTime+0.2);}catch(e){}}); } catch(e){}
+            holdTile.voice = null;
+        }
     }
 
     // ==================== 游戏流程 ====================
@@ -248,12 +300,16 @@
         if (state === 'idle') return;
         startGame();
     }
-
+    function setSong(k) {
+        songKey = k;
+        ['ode','elise','star'].forEach(x => document.getElementById('song-'+x).classList.toggle('active', x===k));
+        if (state === 'running') startGame();
+    }
     function startGame() {
         ensureAudio();
         state = 'running';
         score=0; combo=0; maxCombo=0; perfectCount=0; wrongCount=0; missStreak=0;
-        tiles=[]; lastTime=performance.now(); spawnAcc=0;
+        tiles=[]; lastTime=performance.now(); spawnAcc=0; noteIdx=0; holdTile=null;
         els.score.textContent='0'; els.combo.textContent='0';
         renderDots();
         els.startMask.classList.add('hidden');
@@ -264,15 +320,14 @@
     }
 
     function spawnTile() {
-        const count = Math.random() < 0.22 ? 2 : 1;
-        const used = new Set();
-        for (let i=0;i<count;i++) {
-            let t;
-            do { t = Math.floor(Math.random()*TRACKS); } while (used.has(t));
-            used.add(t);
-            const spec = LENGTHS[Math.floor(Math.random()*LENGTHS.length)];
-            tiles.push({ track:t, y:-spec.h-10, h:spec.h, bonus:spec.bonus, mark:spec.mark, hit:false, missed:false });
-        }
+        const notes = SONGS[songKey].notes;
+        const freq = NOTE[notes[noteIdx % notes.length]] || 261.63;
+        noteIdx++;
+        const isHold = noteIdx % 6 === 0;
+        const track = Math.floor(Math.random()*TRACKS);
+        const h = isHold ? 130 : 50;
+        tiles.push({ track, y:-h-6, h, freq, hold:isHold, mark:isHold?'★':'♪',
+                     holdDone:false, holdElapsed:0, voice:null, hit:false, missed:false });
     }
 
     function loop(now) {
@@ -280,23 +335,42 @@
         const dt = Math.min(now - lastTime, 50);
         lastTime = now;
         const cfg = DIFFS[difficulty];
+        const speed = cfg.speed * (1 + Math.min(score, 3000)/3000*0.35);
 
         spawnAcc += dt;
         if (spawnAcc >= cfg.interval) { spawnAcc -= cfg.interval; spawnTile(); }
 
-        // 下落 + 漏块（块完全离开画布才算漏）
         let missedNow = [];
         for (const tile of tiles) {
             if (tile.hit || tile.missed) continue;
-            tile.y += cfg.speed * (dt/1000);
-            if (tile.y > H + 4) { tile.missed = true; missedNow.push(tile); }
+            // 按住中的长键：几乎停住，等玩家按满 HOLD_MS 毫秒
+            const holding = tile.hold && holdTile === tile && !tile.holdDone;
+            tile.y += (holding ? speed*0.06 : speed) * (dt/1000);
+
+            if (holding) {
+                tile.holdElapsed += dt;
+                const prog = tile.holdElapsed / HOLD_MS;
+                // 进度用颜色反馈：紫色进度条在 draw 里画
+                if (tile.holdElapsed >= HOLD_MS) {
+                    tile.holdDone = true; tile.hit = true;
+                    stopHoldVoice();
+                    holdTile = null;
+                    combo++; maxCombo = Math.max(maxCombo, combo);
+                    const gain = 40 + Math.min(combo-1,20)*2;
+                    score += gain; perfectCount++;
+                    els.score.textContent = score; els.combo.textContent = combo; renderDots();
+                    showJudge('LONG NOTE +'+gain, '#a78bfa');
+                }
+            }
+            if (tile.y > H + 4 && !holding) {
+                tile.missed = true; missedNow.push(tile);
+            }
         }
         if (missedNow.length) {
             for (const _ of missedNow) onMiss();
             tiles = tiles.filter(t => !t.missed && !t.hit);
             if (state !== 'running') return;
         }
-
         draw();
         rafId = requestAnimationFrame(loop);
     }
@@ -309,7 +383,6 @@
             ctx.strokeStyle='#1f1f1f'; ctx.lineWidth=1;
             ctx.strokeRect(t*TRACK_W,0,TRACK_W,H);
         }
-        // 底部点击区提示带
         ctx.fillStyle='rgba(255,215,0,.04)';
         ctx.fillRect(0, HIT_LINE-20, W, H-HIT_LINE+20);
         ctx.strokeStyle='rgba(255,215,0,.35)'; ctx.lineWidth=2;
@@ -321,163 +394,192 @@
             if (tile.hit || tile.missed) continue;
             const x = tile.track*TRACK_W + 5, w = TRACK_W - 10;
             const grad = ctx.createLinearGradient(x,tile.y,x,tile.y+tile.h);
-            grad.addColorStop(0,'#3d3d3d'); grad.addColorStop(1,'#141414');
+            if (tile.hold) {
+                grad.addColorStop(0, '#ffe680'); grad.addColorStop(0.5,'#FFD700'); grad.addColorStop(1,'#b8860b');
+            } else {
+                grad.addColorStop(0,'#3d3d3d'); grad.addColorStop(1,'#141414');
+            }
             ctx.fillStyle=grad;
             roundRect(ctx,x,tile.y,w,tile.h,8); ctx.fill();
-            ctx.strokeStyle='rgba(255,215,0,.28)'; ctx.lineWidth=1;
+            ctx.strokeStyle=tile.hold?'rgba(255,255,255,.6)':'rgba(255,215,0,.28)'; ctx.lineWidth=tile.hold?2:1;
             roundRect(ctx,x,tile.y,w,tile.h,8); ctx.stroke();
-            // 长块头部金色高亮条
-            if (tile.h > 60) {
-                ctx.fillStyle='rgba(255,215,0,.55)';
-                roundRect(ctx,x+4,tile.y+4,w-8,4,2); ctx.fill();
+            if (tile.hold) {
+                if (holdTile === tile) {
+                    const prog = Math.max(0, Math.min(1, tile.holdElapsed / HOLD_MS));
+                    ctx.fillStyle='rgba(0,0,0,.35)';
+                    roundRect(ctx,x+4,tile.y+4,w-8,tile.h-8,6); ctx.fill();
+                    ctx.fillStyle='rgba(139,92,246,.75)';
+                    roundRect(ctx,x+4,tile.y+4,(w-8)*prog,tile.h-8,6); ctx.fill();
+                    ctx.fillStyle='#fff';
+                    ctx.font='bold 13px system-ui'; ctx.textAlign='center'; ctx.textBaseline='middle';
+                    ctx.fillText(Math.ceil((HOLD_MS-tile.holdElapsed)/1000)+'s', x+w/2, tile.y+tile.h/2);
+                } else {
+                    ctx.fillStyle='#1a1a00';
+                    ctx.font='bold 15px system-ui'; ctx.textAlign='center'; ctx.textBaseline='middle';
+                    ctx.fillText('按住', x+w/2, tile.y+tile.h/2);
+                }
+            } else {
+                ctx.fillStyle='rgba(255,215,0,.42)';
+                ctx.font='bold 24px system-ui'; ctx.textAlign='center'; ctx.textBaseline='middle';
+                ctx.fillText(tile.mark, x+w/2, tile.y+tile.h/2);
             }
-            ctx.fillStyle='rgba(255,215,0,.42)';
-            ctx.font='bold 24px system-ui'; ctx.textAlign='center'; ctx.textBaseline='middle';
-            ctx.fillText(tile.mark, x+w/2, tile.y+Math.min(tile.h/2, 34));
         }
     }
-
     function roundRect(c,x,y,w,h,r) {
         c.beginPath();
         c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r);
         c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath();
     }
-
-    function hurtFlash() {
-        canvas.classList.add('hurt');
-        setTimeout(()=>canvas.classList.remove('hurt'), 180);
-    }
+    function hurtFlash() { canvas.classList.add('hurt'); setTimeout(()=>canvas.classList.remove('hurt'),180); }
 
     function onWrongTap() {
         playFail(); hurtFlash();
         wrongCount++;
-        score = Math.max(0, score - WRONG_PENALTY);
-        combo = 0;
-        els.score.textContent = score; els.combo.textContent = combo;
-        showJudge('误点 -'+WRONG_PENALTY+' ('+wrongCount+'/'+MAX_WRONG+')', '#ff6b6b');
+        score = Math.max(0,score-15); combo = 0;
+        els.score.textContent=score; els.combo.textContent=combo;
+        showJudge('误点 -15 ('+wrongCount+'/3)','#ff6b6b');
         renderDots();
-        if (wrongCount >= MAX_WRONG) gameOver('误点白块达 3 次');
+        if (wrongCount>=3) gameOver('误点白块达 3 次');
     }
-
     function onMiss() {
         playFail(); hurtFlash();
         missStreak++;
-        score = Math.max(0, score - MISS_PENALTY);
-        combo = 0;
-        els.score.textContent = score; els.combo.textContent = combo;
-        showJudge('漏块 -'+MISS_PENALTY+' ('+missStreak+'/'+MAX_MISS+')', '#ff9f43');
+        score = Math.max(0,score-20); combo = 0;
+        els.score.textContent=score; els.combo.textContent=combo;
+        showJudge('漏块 -20 ('+missStreak+'/3)','#ff9f43');
         renderDots();
-        if (missStreak >= MAX_MISS) gameOver('连续漏掉 3 个琴块');
+        if (missStreak>=3) gameOver('连续漏掉 3 个琴块');
     }
 
-    function handleTap(clientX, clientY) {
-        if (state !== 'running') return;
+    function handleTapStart(clientX, clientY) {
+        if (state!=='running') return;
         const rect = canvas.getBoundingClientRect();
-        const x = (clientX - rect.left) * (W/rect.width);
-        const y = (clientY - rect.top) * (H/rect.height);
-        const track = Math.floor(x / TRACK_W);
-        if (track < 0 || track >= TRACKS) return;
+        const x = (clientX-rect.left)*(W/rect.width);
+        const y = (clientY-rect.top)*(H/rect.height);
+        const track = Math.floor(x/TRACK_W);
+        if (track<0||track>=TRACKS) return;
 
-        // 找该轨道内、点击位置落在块身上（含容错）的最靠下的块
         let target = null;
         for (const tile of tiles) {
-            if (tile.hit || tile.missed || tile.track !== track) continue;
-            if (y >= tile.y - TAP_TOL && y <= tile.y + tile.h + TAP_TOL) {
-                if (!target || tile.y > target.y) target = tile;
+            if (tile.hit||tile.missed||tile.track!==track) continue;
+            if (y >= tile.y-26 && y <= tile.y+tile.h+26) {
+                if (!target || tile.y>target.y) target = tile;
             }
         }
         if (!target) { onWrongTap(); return; }
 
-        target.hit = true;
-        tiles = tiles.filter(t => !t.hit && !t.missed);
-        missStreak = 0; // 命中即重置连续漏块
-        combo++; maxCombo = Math.max(maxCombo, combo);
+        if (target.hold) {
+            if (holdTile && holdTile!==target) { stopHoldVoice(); holdTile=null; }
+            holdTile = target;
+            target.holdElapsed = 0;
+            target.voice = playPiano(target.freq, HOLD_MS/1000, 0.26);
+            showJudge('按住 '+ (HOLD_MS/1000) +' 秒','#a78bfa');
+            return;
+        }
 
-        // 点击越靠近块中心判定越准
-        const center = target.y + target.h/2;
-        const perfect = Math.abs(y - center) <= target.h/2 + 14;
-        const gain = 10 + target.bonus + (perfect ? 8 : 0) + Math.min(combo-1, 20)*2;
+        target.hit = true;
+        tiles = tiles.filter(t=>!t.hit && !t.missed);
+        missStreak = 0;
+        combo++; maxCombo = Math.max(maxCombo,combo);
+        const center = target.y+target.h/2;
+        const perfect = Math.abs(y-center) <= target.h/2+16;
+        const gain = 10 + (perfect?8:0) + Math.min(combo-1,20)*2;
         score += gain;
         if (perfect) perfectCount++;
-
-        els.score.textContent = score; els.combo.textContent = combo;
-        renderDots();
+        els.score.textContent=score; els.combo.textContent=combo; renderDots();
         els.combo.classList.remove('combo-bump'); void els.combo.offsetWidth; els.combo.classList.add('combo-bump');
-
-        playNote(NOTES[track], perfect);
-        showJudge((perfect?'PERFECT':'GOOD')+' +'+gain, perfect ? '#FFD700' : '#8fd3ff');
+        playNote(target.freq, perfect);
+        showJudge((perfect?'PERFECT':'GOOD')+' +'+gain, perfect?'#FFD700':'#8fd3ff');
     }
 
-    function showJudge(text, color) {
-        const d = document.createElement('div');
+    function handleTapEnd() {
+        if (holdTile && !holdTile.holdDone) {
+            const t = holdTile;
+            stopHoldVoice();
+            holdTile = null;
+            t.hit = true;
+            tiles = tiles.filter(x=>x!==t);
+            score = Math.max(0,score-10); combo = 0;
+            els.score.textContent=score; els.combo.textContent=combo;
+            showJudge('松手太早 -10','#ff9f43');
+        }
+    }
+
+    function showJudge(text,color) {
+        const d=document.createElement('div');
         d.className='judge'; d.textContent=text; d.style.color=color;
         els.judgeLayer.appendChild(d);
         setTimeout(()=>d.remove(),650);
     }
 
     function gameOver(reason) {
-        state = 'over';
+        state='over';
+        stopHoldVoice(); holdTile=null;
         cancelAnimationFrame(rafId);
-        const local = Number(localStorage.getItem('pianoBestLocal')||0);
-        if (score > local) localStorage.setItem('pianoBestLocal', String(score));
-        els.ovTitle.textContent = '游戏结束';
-        els.ovDesc.innerHTML = reason + '<br>得分 <span class="text-gold font-bold">'+score+'</span> · 最高连击 <span class="text-gold font-bold">'+maxCombo+'</span><br>PERFECT <span class="text-gold font-bold">'+perfectCount+'</span> 次' + (loggedIn() ? ' · 已上榜' : ' · 未登录不计入排行');
+        const local=Number(localStorage.getItem('pianoBestLocal')||0);
+        if (score>local) localStorage.setItem('pianoBestLocal',String(score));
+        els.ovTitle.textContent='游戏结束';
+        els.ovDesc.innerHTML=reason+'<br>得分 <span class="text-gold font-bold">'+score+'</span> · 最高连击 <span class="text-gold font-bold">'+maxCombo+'</span><br>PERFECT <span class="text-gold font-bold">'+perfectCount+'</span> 次'+(loggedIn()?' · 已上榜':' · 未登录不计入排行');
         showOverlay();
-        if (loggedIn() && score > 0) reportScore(score);
+        if (loggedIn() && score>0) reportScore(score);
         loadBest();
     }
 
-    // ==================== 排行榜 ====================
     async function loadBest() {
         try {
-            if (!window.YGDb) { els.best.textContent = Number(localStorage.getItem('pianoBestLocal')||0); return; }
-            const u = YGDb.currentUser();
-            els.best.textContent = u ? (await YGDb.Score.myBest('piano', u.phone)) : (Number(localStorage.getItem('pianoBestLocal')||0));
-        } catch(e) { els.best.textContent = Number(localStorage.getItem('pianoBestLocal')||0); }
+            if (!window.YGDb) { els.best.textContent=Number(localStorage.getItem('pianoBestLocal')||0); return; }
+            const u=YGDb.currentUser();
+            els.best.textContent=u?(await YGDb.Score.myBest('piano',u.phone)):(Number(localStorage.getItem('pianoBestLocal')||0));
+        } catch(e){ els.best.textContent=Number(localStorage.getItem('pianoBestLocal')||0); }
     }
     async function reportScore(s) {
         try {
             if (!window.YGDb) return;
-            const u = YGDb.currentUser(); if (!u||!u.phone) return;
-            await YGDb.Score.report('piano', u.phone, s);
+            const u=YGDb.currentUser(); if(!u||!u.phone) return;
+            await YGDb.Score.report('piano',u.phone,s);
             await loadRank();
-        } catch(e) {}
+        } catch(e){}
     }
     async function loadRank() {
         try {
             if (!window.YGDb) throw new Error('no db');
-            const rows = await YGDb.Score.top('piano', 10);
-            if (!rows.length) els.rankList.innerHTML = '<li class="text-gray-500 text-xs">暂无上榜记录，快来抢第一</li>';
+            const rows=await YGDb.Score.top('piano',10);
+            if(!rows.length) els.rankList.innerHTML='<li class="text-gray-500 text-xs">暂无上榜记录，快来抢第一</li>';
             else {
-                const me = YGDb.currentUser();
-                els.rankList.innerHTML = rows.map((r,i) => {
-                    const mine = me && String(me.phone)===String(r.phone);
-                    const medal = i===0?'1':i===1?'2':i===2?'3':(i+1)+'.';
-                    return '<li class="flex justify-between '+(mine?'text-gold font-semibold':'')+'">' +
-                        '<span class="text-gray-400">'+medal+' '+maskPhone(r.phone)+(mine?' (我)':'')+'</span>' +
+                const me=YGDb.currentUser();
+                els.rankList.innerHTML=rows.map((r,i)=>{
+                    const mine=me&&String(me.phone)===String(r.phone);
+                    const medal=i===0?'1':i===1?'2':i===2?'3':(i+1)+'.';
+                    return '<li class="flex justify-between '+(mine?'text-gold font-semibold':'')+'">'+
+                        '<span class="text-gray-400">'+medal+' '+maskPhone(r.phone)+(mine?' (我)':'')+'</span>'+
                         '<span class="text-gold">'+r.best+'</span></li>';
                 }).join('');
             }
-            els.rankTip.textContent = loggedIn() ? '登录用户成绩自动上榜' : '未登录仅记录本机最高分，登录后可上榜';
-        } catch(e) { els.rankList.innerHTML = '<li class="text-gray-500 text-xs">排行榜加载失败</li>'; }
+            els.rankTip.textContent=loggedIn()?'登录用户成绩自动上榜':'未登录仅记录本机最高分，登录后可上榜';
+        } catch(e){ els.rankList.innerHTML='<li class="text-gray-500 text-xs">排行榜加载失败</li>'; }
     }
 
-    function hideOverlay() { els.overlay.classList.add('hidden'); els.overlay.classList.remove('flex'); }
-    function showOverlay() { els.overlay.classList.remove('hidden'); els.overlay.classList.add('flex'); }
+    function hideOverlay(){ els.overlay.classList.add('hidden'); els.overlay.classList.remove('flex'); }
+    function showOverlay(){ els.overlay.classList.remove('hidden'); els.overlay.classList.add('flex'); }
 
-    // ==================== 输入 ====================
-    canvas.addEventListener('pointerdown', e => { e.preventDefault(); handleTap(e.clientX, e.clientY); });
-    window.addEventListener('keydown', e => {
-        if (state !== 'running') return;
-        const map = { '1':0,'2':1,'3':2,'4':3,'d':0,'f':1,'j':2,'k':3 };
-        const k = e.key.toLowerCase();
-        if (map[k] !== undefined) {
-            const track = map[k];
-            const rect = canvas.getBoundingClientRect();
-            const clientX = rect.left + ((track*TRACK_W+TRACK_W/2)/W)*rect.width;
-            const clientY = rect.top + (HIT_LINE/H)*rect.height;
-            handleTap(clientX, clientY);
+    canvas.addEventListener('pointerdown', e=>{ e.preventDefault(); handleTapStart(e.clientX,e.clientY); });
+    window.addEventListener('pointerup', handleTapEnd);
+    window.addEventListener('pointercancel', handleTapEnd);
+    window.addEventListener('keydown', e=>{
+        if(state!=='running') return;
+        const map={'1':0,'2':1,'3':2,'4':3,'d':0,'f':1,'j':2,'k':3};
+        const k=e.key.toLowerCase();
+        if(map[k]!==undefined){
+            const track=map[k];
+            const rect=canvas.getBoundingClientRect();
+            const clientX=rect.left+((track*TRACK_W+TRACK_W/2)/W)*rect.width;
+            const clientY=rect.top+(HIT_LINE/H)*rect.height;
+            handleTapStart(clientX,clientY);
         }
+    });
+    window.addEventListener('keyup', e=>{
+        const k=e.key.toLowerCase();
+        if(['1','2','3','4','d','f','j','k'].includes(k)) handleTapEnd();
     });
 
     renderDots();
