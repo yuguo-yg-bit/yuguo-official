@@ -19,11 +19,22 @@
                     },
                     animation: {
                         'breath': 'breath 4s ease-in-out infinite',
+                        'pop': 'pop .35s cubic-bezier(.34,1.56,.64,1)',
+                        'shake': 'shake .4s ease-in-out',
                     },
                     keyframes: {
                         breath: {
                             '0%, 100%': { boxShadow: '0 0 12px rgba(255,215,0,0.3)' },
                             '50%': { boxShadow: '0 0 20px rgba(255,215,0,0.6)' },
+                        },
+                        pop: {
+                            '0%': { transform: 'scale(.6)', opacity: 0 },
+                            '100%': { transform: 'scale(1)', opacity: 1 },
+                        },
+                        shake: {
+                            '0%,100%': { transform: 'translateX(0)' },
+                            '25%': { transform: 'translateX(-6px)' },
+                            '75%': { transform: 'translateX(6px)' },
                         }
                     }
                 }
@@ -40,112 +51,374 @@
     </style>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { background: #0A0A0A; color: #fff; font-family: system-ui, -apple-system, sans-serif; }
+        body { background: #0A0A0A; color: #fff; font-family: system-ui, -apple-system, sans-serif; min-height: 100vh; }
         ::-webkit-scrollbar { width: 8px; }
         ::-webkit-scrollbar-track { background: #0A0A0A; }
         ::-webkit-scrollbar-thumb { background: #FFD700; border-radius: 4px; }
+        #fxCanvas { position: fixed; inset: 0; pointer-events: none; z-index: 9999; }
+        .guess-row { animation: pop .35s cubic-bezier(.34,1.56,.64,1); }
+        .range-bar { transition: width .4s ease; }
+        .diff-btn.active { background: #FFD700; color: #000; }
+        .diff-btn:not(.active):hover { border-color: #FFD700; color: #FFD700; }
     </style>
 </head>
 <body>
-    <!-- 导航栏（和你网站完全一致） -->
-    <nav class="fixed top-0 left-0 w-full py-4 px-6 bg-dark/90 backdrop-blur-md border-b border-border z-50">
-        <div class="max-w-6xl mx-auto flex items-center justify-between">
-            <a href="index.html" class="flex items-center gap-2 text-xl font-bold text-gold text-shadow">
-                <i class="fa-solid fa-atom text-gold text-2xl"></i>玉国科技
-            </a>
-            <div class="flex items-center gap-4">
-                <a href="index.html" class="text-sm text-gray-400 hover:text-gold transition-colors">返回首页</a>
-            </div>
-        </div>
-    </nav>
+<canvas id="fxCanvas"></canvas>
 
-    <!-- 猜数字游戏主区域 -->
-    <main class="pt-32 pb-20 px-6 min-h-screen flex items-center justify-center">
-        <div class="w-full max-w-md bg-card rounded-2xl border border-border p-8 card-hover">
-            <div class="w-16 h-16 rounded-full bg-gold/10 flex items-center justify-center mx-auto mb-6">
+<!-- 导航栏 -->
+<nav class="fixed top-0 left-0 w-full py-4 px-6 bg-dark/90 backdrop-blur-md border-b border-border z-50">
+    <div class="max-w-6xl mx-auto flex items-center justify-between">
+        <a href="index.html" class="flex items-center gap-2 text-xl font-bold text-gold text-shadow">
+            <i class="fa-solid fa-atom text-gold text-2xl"></i>玉国科技
+        </a>
+        <div class="flex items-center gap-4">
+            <a href="index.html" class="text-sm text-gray-400 hover:text-gold transition-colors">返回首页</a>
+        </div>
+    </div>
+</nav>
+
+<main class="pt-28 pb-20 px-6">
+    <div class="max-w-xl mx-auto">
+        <!-- 标题 -->
+        <div class="text-center mb-8">
+            <div class="w-16 h-16 rounded-full bg-gold/10 flex items-center justify-center mx-auto mb-4 glow">
                 <i class="fa-solid fa-magnifying-glass text-gold text-3xl"></i>
             </div>
-            <h1 class="text-2xl font-bold text-center mb-3">猜数字</h1>
-            <p class="text-gray-400 text-sm text-center mb-8">系统随机生成 1-100 数字，挑战用最少次数猜中答案</p>
-            
-            <div class="space-y-6">
-                <div>
-                    <label class="block text-sm text-gray-300 mb-2">输入你的猜测</label>
-                    <input 
-                        type="number" 
-                        id="guessInput"
-                        min="1"
-                        max="100"
-                        placeholder="请输入 1-100 之间的数字"
-                        class="w-full bg-dark border border-gray-700 rounded-xl px-4 py-3 text-white focus:border-gold focus:outline-none transition-colors"
-                    >
+            <h1 class="text-3xl font-bold text-gold text-shadow mb-2">猜数字 · 极限挑战</h1>
+            <p class="text-gray-400 text-sm">用最少的次数猜中答案，分数越高排名越靠前</p>
+        </div>
+
+        <!-- 难度选择 -->
+        <div class="flex gap-3 mb-6">
+            <button onclick="setDifficulty('easy')" id="diff-easy" class="diff-btn active flex-1 py-2 rounded-xl border border-border bg-card text-sm text-gray-300 transition-colors">简单<small class="block text-xs opacity-70">1-50 · 10次</small></button>
+            <button onclick="setDifficulty('normal')" id="diff-normal" class="diff-btn flex-1 py-2 rounded-xl border border-border bg-card text-sm text-gray-300 transition-colors">中等<small class="block text-xs opacity-70">1-100 · 7次</small></button>
+            <button onclick="setDifficulty('hard')" id="diff-hard" class="diff-btn flex-1 py-2 rounded-xl border border-border bg-card text-sm text-gray-300 transition-colors">困难<small class="block text-xs opacity-70">1-500 · 8次</small></button>
+        </div>
+
+        <!-- 游戏卡片 -->
+        <div class="bg-card rounded-2xl border border-border p-6 card-hover mb-6">
+            <!-- 状态栏 -->
+            <div class="grid grid-cols-3 gap-3 mb-6 text-center">
+                <div class="bg-dark/60 rounded-xl py-3">
+                    <div class="text-xs text-gray-500 mb-1">剩余次数</div>
+                    <div id="triesLeft" class="text-xl font-bold text-gold">10</div>
                 </div>
-                
-                <button 
-                    onclick="handleGuess()"
-                    class="w-full bg-gold text-black py-3 rounded-xl font-medium glow hover:bg-gold/90 transition-colors transform hover:scale-[1.02] active:scale-[0.98]"
-                >
-                    提交答案
-                </button>
-                
-                <div id="resultBox" class="min-h-[40px] bg-dark/50 rounded-xl p-3 flex items-center justify-center">
-                    <p id="resultText" class="text-sm text-gray-300">请开始你的猜测</p>
+                <div class="bg-dark/60 rounded-xl py-3">
+                    <div class="text-xs text-gray-500 mb-1">本局得分</div>
+                    <div id="curScore" class="text-xl font-bold text-gold">0</div>
                 </div>
-                
-                <div class="text-xs text-gray-500 text-center">
-                    提示：每次猜测后会告诉你「偏大」或「偏小」
+                <div class="bg-dark/60 rounded-xl py-3">
+                    <div class="text-xs text-gray-500 mb-1">历史最高</div>
+                    <div id="myBest" class="text-xl font-bold text-gold">0</div>
                 </div>
             </div>
+
+            <!-- 范围条 -->
+            <div class="mb-6">
+                <div class="flex justify-between text-xs text-gray-500 mb-2">
+                    <span id="rangeMin">1</span>
+                    <span id="rangeHint">目标范围</span>
+                    <span id="rangeMax">50</span>
+                </div>
+                <div class="h-2 bg-dark rounded-full overflow-hidden relative">
+                    <div id="rangeBar" class="range-bar absolute h-full left-0 bg-gradient-to-r from-yellow-600 to-gold rounded-full" style="width:100%"></div>
+                </div>
+            </div>
+
+            <!-- 输入 -->
+            <div class="flex gap-3 mb-4">
+                <input type="number" id="guessInput" min="1" max="50" placeholder="输入你猜的数字"
+                    class="flex-1 bg-dark border border-gray-700 rounded-xl px-4 py-3 text-white focus:border-gold focus:outline-none transition-colors">
+                <button onclick="handleGuess()" class="bg-gold text-black px-6 rounded-xl font-medium glow hover:bg-gold/90 transition-colors transform hover:scale-[1.02] active:scale-[0.98]">
+                    提交
+                </button>
+            </div>
+
+            <!-- 结果提示 -->
+            <div id="resultBox" class="min-h-[48px] bg-dark/50 rounded-xl p-3 flex items-center justify-center text-sm text-gray-300 border border-transparent">
+                请开始你的猜测
+            </div>
         </div>
-    </main>
 
-    <!-- 底部信息 -->
-    <footer class="py-6 text-center text-sm text-gray-500 border-t border-border bg-darker">
-        <p>© 2025 玉国科技 | 黑金风格小游戏</p>
-    </footer>
+        <!-- 历史记录 -->
+        <div class="bg-card rounded-2xl border border-border p-5 mb-6">
+            <h3 class="text-sm font-bold text-gold mb-3"><i class="fa-solid fa-clock-rotate-left mr-2"></i>猜测记录</h3>
+            <div id="historyList" class="flex flex-wrap gap-2 min-h-[32px]">
+                <span class="text-xs text-gray-600">还没有记录</span>
+            </div>
+        </div>
 
-    <script>
-        // 游戏核心逻辑
-        let targetNumber = Math.floor(Math.random() * 100) + 1;
-        const input = document.getElementById('guessInput');
-        const resultText = document.getElementById('resultText');
-        const resultBox = document.getElementById('resultBox');
+        <!-- 排行榜 -->
+        <div class="bg-card rounded-2xl border border-border p-5">
+            <h3 class="text-sm font-bold text-gold mb-4"><i class="fa-solid fa-trophy mr-2"></i>全站排行榜 · 猜数字</h3>
+            <ol id="rankList" class="space-y-2 text-sm">
+                <li class="text-gray-500 text-xs">加载中...</li>
+            </ol>
+            <div class="mt-4 pt-3 border-t border-border text-xs text-gray-600 text-center" id="rankTip"></div>
+        </div>
+    </div>
+</main>
 
-        function handleGuess() {
-            const value = parseInt(input.value);
-            
-            // 输入验证
-            if (isNaN(value)) {
-                resultText.textContent = "⚠️ 请输入有效的数字";
-                resultBox.className = "min-h-[40px] bg-dark/50 rounded-xl p-3 flex items-center justify-center border border-red-500/30";
-                return;
-            }
-            if (value < 1 || value > 100) {
-                resultText.textContent = "⚠️ 请输入 1-100 之间的数字";
-                resultBox.className = "min-h-[40px] bg-dark/50 rounded-xl p-3 flex items-center justify-center border border-orange-500/30";
-                return;
-            }
+<!-- 结算遮罩 -->
+<div id="overlay" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-[100] hidden items-center justify-center px-6">
+    <div class="bg-card rounded-2xl border-2 border-gold p-8 max-w-sm w-full text-center animate-pop glow">
+        <div id="ovIcon" class="text-6xl mb-4 leading-none">★</div>
+        <div id="ovTitle" class="text-2xl font-bold text-gold mb-2">猜对了！</div>
+        <div id="ovDesc" class="text-gray-300 text-sm mb-6"></div>
+        <button id="ovBtn" onclick="startGame()" class="px-8 py-2 rounded-lg bg-gold text-black font-medium hover:bg-gold/90 transition-colors">再来一局</button>
+    </div>
+</div>
 
-            // 猜测判断
-            if (value === targetNumber) {
-                resultText.textContent = "🎉 恭喜你！猜对了！游戏已重置";
-                resultBox.className = "min-h-[40px] bg-dark/50 rounded-xl p-3 flex items-center justify-center border border-green-500/30";
-                // 重置游戏
-                targetNumber = Math.floor(Math.random() * 100) + 1;
-                input.value = "";
-            } else if (value < targetNumber) {
-                resultText.textContent = "⬆️ 猜小了，再试一次";
-                resultBox.className = "min-h-[40px] bg-dark/50 rounded-xl p-3 flex items-center justify-center border border-blue-500/30";
-            } else {
-                resultText.textContent = "⬇️ 猜大了，再试一次";
-                resultBox.className = "min-h-[40px] bg-dark/50 rounded-xl p-3 flex items-center justify-center border border-blue-500/30";
-            }
+<footer class="py-6 text-center text-sm text-gray-500 border-t border-border bg-darker">
+    <p>© 2026 玉国科技 | 黑金风格小游戏</p>
+</footer>
+
+<script src="db.js"></script>
+<script>
+    // ==================== 配置 ====================
+    const DIFFS = {
+        easy:   { max: 50,  tries: 10, base: 100, label: '简单' },
+        normal: { max: 100, tries: 7,  base: 200, label: '中等' },
+        hard:   { max: 500, tries: 8,  base: 400, label: '困难' }
+    };
+    let difficulty = 'easy';
+    let target = 0, triesLeft = 0, guessCount = 0, history = [], gameOverFlag = false;
+
+    const input = document.getElementById('guessInput');
+    const resultBox = document.getElementById('resultBox');
+    const els = {
+        triesLeft: document.getElementById('triesLeft'),
+        curScore: document.getElementById('curScore'),
+        myBest: document.getElementById('myBest'),
+        rangeMin: document.getElementById('rangeMin'),
+        rangeMax: document.getElementById('rangeMax'),
+        rangeHint: document.getElementById('rangeHint'),
+        rangeBar: document.getElementById('rangeBar'),
+        historyList: document.getElementById('historyList'),
+        rankList: document.getElementById('rankList'),
+        rankTip: document.getElementById('rankTip'),
+        overlay: document.getElementById('overlay'),
+        ovIcon: document.getElementById('ovIcon'),
+        ovTitle: document.getElementById('ovTitle'),
+        ovDesc: document.getElementById('ovDesc')
+    };
+
+    // ==================== 工具 ====================
+    function maskPhone(p) {
+        p = String(p || '');
+        return p.length >= 7 ? p.slice(0, 3) + '****' + p.slice(-4) : p;
+    }
+    function randTarget(max) { return Math.floor(Math.random() * max) + 1; }
+    function currentScore() {
+        const cfg = DIFFS[difficulty];
+        return cfg.base + Math.max(0, cfg.tries - guessCount) * 20;
+    }
+    function loggedIn() {
+        try { return !!(window.YGDb && YGDb.currentUser()); } catch (e) { return false; }
+    }
+
+    // ==================== 游戏流程 ====================
+    function setDifficulty(diff) {
+        difficulty = diff;
+        ['easy', 'normal', 'hard'].forEach(d => {
+            document.getElementById('diff-' + d).classList.toggle('active', d === diff);
+        });
+        startGame();
+    }
+
+    function startGame() {
+        const cfg = DIFFS[difficulty];
+        target = randTarget(cfg.max);
+        triesLeft = cfg.tries;
+        guessCount = 0;
+        history = [];
+        gameOverFlag = false;
+        input.max = cfg.max;
+        input.placeholder = '输入 ' + cfg.max + ' 以内的数字';
+        input.value = '';
+        input.disabled = false;
+        els.triesLeft.textContent = cfg.tries;
+        els.curScore.textContent = '0';
+        els.rangeMin.textContent = '1';
+        els.rangeMax.textContent = cfg.max;
+        els.rangeHint.textContent = '目标范围 1 - ' + cfg.max;
+        els.rangeBar.style.width = '100%';
+        resultBox.textContent = '请开始你的猜测';
+        resultBox.style.borderColor = 'transparent';
+        els.historyList.innerHTML = '<span class="text-xs text-gray-600">还没有记录</span>';
+        hideOverlay();
+        loadMyBest();
+        loadRank();
+    }
+
+    function handleGuess() {
+        if (gameOverFlag) return;
+        const cfg = DIFFS[difficulty];
+        const val = parseInt(input.value, 10);
+        if (isNaN(val)) return flash('! 请输入有效的数字', 'border-red-500/50');
+        if (val < 1 || val > cfg.max) return flash('! 请输入有效范围', 'border-orange-500/50');
+        if (history.some(h => h.val === val)) return flash('! 这个数字猜过了，换一个', 'border-orange-500/50');
+
+        guessCount++;
+        triesLeft--;
+        els.triesLeft.textContent = triesLeft;
+        history.push({ val, diff: val - target });
+        renderHistory();
+        updateRangeBar();
+
+        if (val === target) {
+            const score = currentScore();
+            els.curScore.textContent = score;
+            flash('★ 猜中了！答案是 ' + target + ' · 得分 ' + score, 'border-green-500/50');
+            endGame(true, score);
+            return;
         }
 
-        // 回车提交
-        input.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') handleGuess();
+        const gap = Math.abs(val - target);
+        let temp = gap <= Math.max(2, cfg.max * 0.02) ? '非常接近' :
+                   gap <= Math.max(8, cfg.max * 0.1) ? '比较接近' : '差得有点远';
+        const dir = val < target ? '↑ 猜小了' : '↓ 猜大了';
+        flash(dir + ' · ' + temp, 'border-blue-500/40');
+
+        if (triesLeft <= 0) {
+            endGame(false, 0);
+        }
+    }
+
+    function flash(msg, borderCls) {
+        resultBox.textContent = msg;
+        resultBox.className = 'min-h-[48px] bg-dark/50 rounded-xl p-3 flex items-center justify-center text-sm text-gray-300 border ' + borderCls;
+        resultBox.classList.remove('animate-shake');
+        void resultBox.offsetWidth;
+        resultBox.classList.add('animate-shake');
+    }
+
+    function renderHistory() {
+        if (!history.length) {
+            els.historyList.innerHTML = '<span class="text-xs text-gray-600">还没有记录</span>';
+            return;
+        }
+        els.historyList.innerHTML = history.map(h => {
+            const ok = h.diff === 0;
+            const color = ok ? 'border-gold text-gold bg-gold/10' :
+                          h.diff < 0 ? 'border-blue-500/40 text-blue-300 bg-blue-500/5' :
+                                       'border-orange-500/40 text-orange-300 bg-orange-500/5';
+            return '<span class="guess-row px-3 py-1 rounded-lg border text-xs ' + color + '">' + h.val + '</span>';
+        }).join('');
+    }
+
+    function updateRangeBar() {
+        const cfg = DIFFS[difficulty];
+        const last = history.length ? history[history.length - 1].val : null;
+        if (last === null) { els.rangeBar.style.width = '100%'; return; }
+        const pct = Math.max(2, Math.min(100, (1 - Math.abs(last - target) / cfg.max) * 100));
+        els.rangeBar.style.width = pct + '%';
+    }
+
+    function endGame(win, score) {
+        gameOverFlag = true;
+        input.disabled = true;
+        if (win) {
+            fireConfetti();
+            els.ovIcon.textContent = '★';
+            els.ovIcon.style.color = '#FFD700';
+            els.ovTitle.textContent = '猜中了！';
+            els.ovDesc.innerHTML = '答案 <span class="text-gold font-bold">' + target + '</span>，用了 <span class="text-gold font-bold">' + guessCount + '</span> 次<br>本局得分 <span class="text-gold font-bold">' + score + '</span>' + (loggedIn() ? ' · 已上报排行榜' : ' · 未登录，不计入排行');
+            if (loggedIn() && score > 0) reportScore(score);
+        } else {
+            els.ovIcon.textContent = '✕';
+            els.ovIcon.style.color = '#ff6b6b';
+            els.ovTitle.textContent = '次数用尽';
+            els.ovDesc.innerHTML = '正确答案是 <span class="text-gold font-bold">' + target + '</span><br>再接再厉！';
+        }
+        showOverlay();
+    }
+
+    // ==================== 排行榜 ====================
+    async function loadMyBest() {
+        try {
+            if (!window.YGDb) return;
+            const u = YGDb.currentUser();
+            els.myBest.textContent = u ? (await YGDb.Score.myBest('guess', u.phone)) : (Number(localStorage.getItem('guessBestLocal') || 0));
+        } catch (e) { els.myBest.textContent = Number(localStorage.getItem('guessBestLocal') || 0); }
+    }
+    async function reportScore(score) {
+        try {
+            if (!window.YGDb) return;
+            const u = YGDb.currentUser();
+            if (!u || !u.phone) return;
+            const local = Number(localStorage.getItem('guessBestLocal') || 0);
+            if (score > local) localStorage.setItem('guessBestLocal', String(score));
+            await YGDb.Score.report('guess', u.phone, score);
+            await loadRank();
+            await loadMyBest();
+        } catch (e) { }
+    }
+    async function loadRank() {
+        try {
+            if (!window.YGDb) throw new Error('no db');
+            const rows = await YGDb.Score.top('guess', 10);
+            if (!rows.length) {
+                els.rankList.innerHTML = '<li class="text-gray-500 text-xs">暂无上榜记录，快来抢第一</li>';
+            } else {
+                const me = YGDb.currentUser();
+                els.rankList.innerHTML = rows.map((r, i) => {
+                    const mine = me && String(me.phone) === String(r.phone);
+                    const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : (i + 1) + '.';
+                    return '<li class="flex justify-between ' + (mine ? 'text-gold font-semibold' : '') + '">' +
+                        '<span class="text-gray-400">' + medal + ' ' + maskPhone(r.phone) + (mine ? ' (我)' : '') + '</span>' +
+                        '<span class="text-gold">' + r.best + '</span></li>';
+                }).join('');
+            }
+            els.rankTip.textContent = loggedIn() ? '登录用户成绩自动上榜' : '未登录仅记录本机最高分，登录后可上榜';
+        } catch (e) {
+            els.rankList.innerHTML = '<li class="text-gray-500 text-xs">排行榜加载失败</li>';
+        }
+    }
+
+    // ==================== 遮罩 ====================
+    function showOverlay() { els.overlay.classList.remove('hidden'); els.overlay.classList.add('flex'); }
+    function hideOverlay() { els.overlay.classList.add('hidden'); els.overlay.classList.remove('flex'); }
+
+    // ==================== 撒金花 ====================
+    const fx = document.getElementById('fxCanvas');
+    const ctx = fx.getContext('2d');
+    let particles = [], fxRunning = false;
+    function resizeFx() { fx.width = window.innerWidth; fx.height = window.innerHeight; }
+    resizeFx(); window.addEventListener('resize', resizeFx);
+    function fireConfetti() {
+        const colors = ['#FFD700', '#FFC107', '#FFFFFF', '#FF8F00'];
+        const cx = window.innerWidth / 2, cy = window.innerHeight * 0.4;
+        for (let i = 0; i < 140; i++) {
+            particles.push({
+                x: cx + (Math.random() - 0.5) * 240, y: cy + (Math.random() - 0.5) * 120,
+                vx: (Math.random() - 0.5) * 14, vy: -Math.random() * 13 - 4,
+                size: Math.random() * 7 + 3, color: colors[Math.floor(Math.random() * colors.length)],
+                rot: Math.random() * 360, vr: (Math.random() - 0.5) * 16, life: 1
+            });
+        }
+        if (!fxRunning) { fxRunning = true; requestAnimationFrame(animateFx); }
+    }
+    function animateFx() {
+        ctx.clearRect(0, 0, fx.width, fx.height);
+        particles.forEach(p => {
+            p.x += p.vx; p.y += p.vy; p.vy += 0.28; p.rot += p.vr; p.life -= 0.009;
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, p.life);
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rot * Math.PI / 180);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 1.6);
+            ctx.restore();
         });
-    </script>
+        particles = particles.filter(p => p.life > 0 && p.y < fx.height + 60);
+        if (particles.length) requestAnimationFrame(animateFx);
+        else { fxRunning = false; ctx.clearRect(0, 0, fx.width, fx.height); }
+    }
+
+    // ==================== 事件 ====================
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') handleGuess(); });
+    startGame();
+</script>
 </body>
 </html>
