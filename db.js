@@ -249,6 +249,13 @@
             best INTEGER NOT NULL DEFAULT 0,
             updated_at TEXT NOT NULL
         )`,
+        `CREATE TABLE IF NOT EXISTS game_best (
+            game TEXT NOT NULL,
+            phone TEXT NOT NULL,
+            best INTEGER NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY (game, phone)
+        )`,
         `CREATE INDEX IF NOT EXISTS idx_cart_phone ON cart(phone)`,
         `CREATE INDEX IF NOT EXISTS idx_orders_phone ON orders(phone)`,
         `CREATE INDEX IF NOT EXISTS idx_orders_no ON orders(order_no)`,
@@ -490,6 +497,31 @@
         }
     };
 
+    // ==================== 通用游戏排行榜 ====================
+    // 供猜数字 / 打地鼠等新游戏共用；与 Snake 表隔离，互不影响。
+    // game 取值建议：'guess'（猜数字）、'mole'（打地鼠）
+    const Score = {
+        /** 某游戏的我的历史最高分 */
+        async myBest(game, phone) {
+            const rows = await query('SELECT best FROM game_best WHERE game = ? AND phone = ?', [game, phone]);
+            return rows[0] ? Number(rows[0].best) : 0;
+        },
+        /** 上报分数（只升不降） */
+        async report(game, phone, best) {
+            await run(
+                `INSERT INTO game_best (game, phone, best, updated_at) VALUES (?,?,?,?)
+                 ON CONFLICT(game, phone) DO UPDATE SET
+                   best = CASE WHEN excluded.best > game_best.best THEN excluded.best ELSE game_best.best END,
+                   updated_at = excluded.updated_at`,
+                [game, phone, Number(best) || 0, nowIso()]
+            );
+        },
+        /** 某游戏全站前 N 名 */
+        async top(game, limit = 10) {
+            return query('SELECT phone, best FROM game_best WHERE game = ? ORDER BY best DESC, updated_at ASC LIMIT ?', [game, Number(limit) || 10]);
+        }
+    };
+
     // ==================== 导出 ====================
 
     global.YGDb = {
@@ -501,6 +533,6 @@
         // 会话
         currentUser, setSession, clearSession, requireLogin,
         // 业务
-        Users, Cart, Orders, Chat, Snake
+        Users, Cart, Orders, Chat, Snake, Score
     };
 })(typeof window !== 'undefined' ? window : globalThis);
