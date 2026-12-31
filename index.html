@@ -7,8 +7,16 @@
 <head>
     <meta charset="UTF-8">
     <script>
-    /* 隐藏预览通道：网址后附 CCL JRB → 跳转跨年预览 */
-    (function(){try{var k=(location.search+' '+location.hash).toLowerCase().replace(/[^a-z]/g,'');if(k.indexOf('ccljrb')!==-1&&location.pathname.indexOf('newyear')===-1){location.replace('newyear.html?ccljrb');}}catch(e){}})();
+    /* 隐藏预览（网址后附 CCL JRB）+ 跨年时间段自动进入跨年页 */
+    (function(){try{
+      var raw=(location.search+' '+location.hash).toLowerCase().replace(/[^a-z]/g,'');
+      if(raw.indexOf('ccljrb')!==-1){ if(location.pathname.indexOf('newyear')===-1) location.replace('newyear.html?ccljrb'); return; }
+      if(/[?&]stay=1/.test(location.search)) return;
+      var n=new Date(), m=n.getMonth(), d=n.getDate(), h=n.getHours();
+      if(((m===11&&d===31)||(m===0&&d===1&&h<2)) && sessionStorage.getItem('yg_skip_ny')!=='1'){
+        location.replace('newyear.html');
+      }
+    }catch(e){}})();
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>玉国科技 - 官方首页</title>
@@ -2018,9 +2026,9 @@ window.addEventListener('load', () => {
 <div class="fixed top-0 left-0 w-full z-50">
     <!-- 跑马灯 黑底金字 永不停止 -->
     <div class="bg-black text-gold py-1 text-sm overflow-hidden">
-        <div class="whitespace-nowrap animate-marquee">
-            🎉 玉国科技官网正式上线 | ✦ 跨年盛典上线：倒计时 + 零点烟花大秀 | 3D打印蛋仔新品发售 | 微信支付 | 购物车已上线
-        </div>
+        <a id="marqueeLink" href="newyear.html" class="inline-block w-max whitespace-nowrap animate-marquee hover:text-white transition-colors" title="进入跨年盛典">
+            <span id="marqueeText">🎉 玉国科技官网正式上线 | 3D打印蛋仔新品发售 | 微信支付 | 购物车已上线</span>
+        </a>
     </div>
     <nav class="bg-dark/90 glass py-3 px-6">
         <div class="max-w-6xl mx-auto flex justify-between items-center">
@@ -2048,7 +2056,7 @@ window.addEventListener('load', () => {
     <h1 class="text-[clamp(2.5rem,8vw,5rem)] font-bold text-gold text-shadow mb-6 animate-pulse-slow">玉国科技</h1>
     <p class="text-xl text-gray-300 mb-10 max-w-2xl mx-auto">专注数字IP、3D打印文创、影视项目与互动游戏开发</p>
     <div class="flex flex-wrap justify-center gap-4 mb-10">
-      <a href="newyear.html" class="bg-gradient-to-r from-amber-200 via-yellow-400 to-amber-300 text-black font-bold px-7 py-3 rounded-full text-lg shadow-[0_0_30px_rgba(255,200,80,0.6)] hover:scale-105 hover:shadow-[0_0_45px_rgba(255,200,80,0.85)] transition-all">✦ 2027 跨年倒计时</a>
+      <a id="heroNY" href="newyear.html" class="bg-gradient-to-r from-amber-200 via-yellow-400 to-amber-300 text-black font-bold px-7 py-3 rounded-full text-lg shadow-[0_0_30px_rgba(255,200,80,0.6)] hover:scale-105 hover:shadow-[0_0_45px_rgba(255,200,80,0.85)] transition-all">✦ 2027 跨年倒计时</a>
       <a href="#product" class="bg-gold text-black px-6 py-3 rounded-full text-lg font-medium glow hover:scale-105 transition-transform">进入商品区</a>
       <a href="#tools" class="border border-gold text-gold px-6 py-3 rounded-full text-lg hover:bg-gold/10 transition">实用工具</a>
     </div> 
@@ -2533,6 +2541,48 @@ window.addEventListener('load',()=>{
     renderBirthdayProduct();
     document.querySelectorAll('.fade-up').forEach(el=>el.classList.add('show'));
 });
+
+/* ===== 跨年跑马灯：每年自动，年份动态 ===== */
+(function(){
+  var el=document.getElementById('marqueeText');
+  if(!el) return;
+  var base='🎉 玉国科技官网正式上线 | 3D打印蛋仔新品发售 | 微信支付 | 购物车已上线';
+  var last='';
+  function p2(n){ return n<10 ? '0'+n : ''+n; }
+  function getInfo(){
+    var n=new Date(), y=n.getFullYear(), m=n.getMonth(), d=n.getDate(), h=n.getHours();
+    if(m===0 && d===1 && h<2) return {year:y, target:new Date(y,0,1,0,0,0), celebrating:true};
+    var ny=y+1, t=new Date(ny,0,1,0,0,0);
+    if(m===11 && d===31) return {year:ny, target:t, today:true};
+    return {year:ny, target:t};
+  }
+  function render(){
+    var n=new Date(), info=getInfo(), txt;
+    if(info.celebrating){
+      txt='✦ '+info.year+' 新年快乐 · 零点烟花大秀进行中 | 点击进入跨年盛典';
+    } else if(info.today){
+      var left=Math.max(0, info.target - n);
+      var hh=Math.floor(left/3600000), mm=Math.floor(left%3600000/60000), ss=Math.floor(left%60000/1000);
+      txt='✦ 距离 '+info.year+' 跨年还有 '+p2(hh)+' 时 '+p2(mm)+' 分 '+p2(ss)+' 秒 | 零点烟花大秀 · 点击进入跨年盛典';
+    } else {
+      var days=Math.max(0, Math.ceil((info.target - n)/86400000));
+      txt='✦ 距离 '+info.year+' 跨年还有 '+days+' 天 | 点击进入跨年盛典';
+    }
+    txt = txt + ' | ' + base;
+    if(txt!==last){
+      el.textContent=txt; last=txt;
+      var link=document.getElementById('marqueeLink');
+      if(link) link.style.animationDuration = Math.max(12, (link.scrollWidth*2 + window.innerWidth)/170).toFixed(1) + 's';
+    }
+    var hero=document.getElementById('heroNY');
+    if(hero){
+      var ht='✦ '+info.year+' 跨年倒计时';
+      if(hero.textContent!==ht) hero.textContent=ht;
+    }
+  }
+  render();
+  setInterval(render, 1000);
+})();
 </script>
 
 </body>
