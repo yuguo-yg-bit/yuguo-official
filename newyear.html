@@ -1540,6 +1540,8 @@ function startPreview() {
   if (state === 'final10' || state === 'newyear') return;
   unlockAudio();
   preview = true;
+  var bd = document.querySelector('#previewBadge');
+  if (bd && bd.lastChild) bd.lastChild.textContent = '零点预览';
   timers.length = 0;
   P.length = 0; rockets.length = 0; conf.length = 0; emitters.length = 0;
   document.body.classList.add('previewing');
@@ -2055,6 +2057,17 @@ window.addEventListener('resize', function () {
 });
 
 /* ============================================================
+   隐藏预览通道：网址后附 CCL JRB（?CCL%20JRB / ?ccljrb / #CCLJRB 均可）
+   ============================================================ */
+function hasPreviewKey() {
+  try {
+    var raw = (location.search + ' ' + location.hash + ' ' + location.pathname).toLowerCase();
+    return raw.replace(/[^a-z]/g, '').indexOf('ccljrb') !== -1;
+  } catch (e) { return false; }
+}
+var previewKey = hasPreviewKey();
+
+/* ============================================================
    启动
    ============================================================ */
 resizeAll();
@@ -2070,6 +2083,17 @@ requestAnimationFrame(frame);
 setTimeout(function () {
   if (!audioReady && state !== 'newyear') toast('点击任意处 · 开启跨年音效');
 }, 1700);
+
+if (previewKey) {
+  setTimeout(function () {
+    if (state !== 'newyear' && !preview) {
+      startPreview();
+      var badge = document.querySelector('#previewBadge');
+      if (badge && badge.lastChild) badge.lastChild.textContent = '预览通道';
+      toast('预览通道已开启 · 10 秒后绽放');
+    }
+  }, 700);
+}
 
 // 调试 / 自动化接口
 window.NY = {
