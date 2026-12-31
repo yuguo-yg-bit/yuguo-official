@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#03040d">
 <title>2027 跨年倒计时 · 玉国科技跨年盛典</title>
 <meta name="description" content="2027 跨年倒计时：实时倒数、零点烟花大秀、孔明灯许愿、彩带礼炮。和玉国科技一起迎接新年。">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/howler/2.2.4/howler.min.js"></script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23050616'/%3E%3Cpath d='M32 8l5.6 16.4L54 30l-16.4 5.6L32 52l-5.6-16.4L10 30l16.4-5.6z' fill='%23ffd27a'/%3E%3C/svg%3E">
 <style>
 :root{
@@ -69,6 +70,7 @@ canvas{display:block;width:100%;height:100%}
 }
 @keyframes moonGlow{from{box-shadow:0 0 26px rgba(255,244,214,.62),0 0 100px rgba(255,228,178,.28),0 0 220px rgba(255,214,150,.14)}to{box-shadow:0 0 38px rgba(255,244,214,.82),0 0 130px rgba(255,228,178,.42),0 0 280px rgba(255,214,150,.24)}}
 #fx{position:fixed;inset:0;z-index:3;pointer-events:none}
+#bloom{position:fixed;inset:0;z-index:3;pointer-events:none;mix-blend-mode:screen;opacity:.82}
 #city{position:fixed;inset:0;z-index:4;pointer-events:none}
 #confetti{position:fixed;inset:0;z-index:7;pointer-events:none}
 .groundglow{
@@ -348,14 +350,16 @@ body.final10 .dock{opacity:0;pointer-events:none;transform:translateX(-50%) tran
 
 /* ---------- 闪白 / 震动 ---------- */
 .flash{position:fixed;inset:0;z-index:20;background:radial-gradient(circle at 50% 42%, #fffdf4 0%, #ffe9c2 55%, #ffd08a 100%);opacity:0;pointer-events:none;mix-blend-mode:screen}
-.flash.go{animation:flashHit .8s cubic-bezier(.2,.6,.3,1) both}
-@keyframes flashHit{0%{opacity:0}4%{opacity:.52}30%{opacity:.28}100%{opacity:0}}
-body.shake .stage{animation:shakeIt .8s cubic-bezier(.36,.07,.19,.97) both}
+.flash.go{animation:flashHit .95s cubic-bezier(.2,.6,.3,1) both}
+@keyframes flashHit{0%{opacity:0}3%{opacity:.66}22%{opacity:.34}100%{opacity:0}}
+body.shake .stage{animation:shakeIt .95s cubic-bezier(.36,.07,.19,.97) both}
 @keyframes shakeIt{
-  10%,90%{transform:translate3d(-2px,1px,0) rotate(-.15deg)}
-  20%,80%{transform:translate3d(4px,-2px,0) rotate(.2deg)}
-  30%,50%,70%{transform:translate3d(-6px,3px,0) rotate(-.25deg)}
-  40%,60%{transform:translate3d(6px,-3px,0) rotate(.25deg)}
+  6%{transform:translate3d(-4px,2px,0) rotate(-.3deg)}
+  12%,88%{transform:translate3d(6px,-3px,0) rotate(.35deg)}
+  22%,78%{transform:translate3d(-10px,5px,0) rotate(-.45deg)}
+  34%,64%{transform:translate3d(10px,-6px,0) rotate(.45deg)}
+  46%{transform:translate3d(-7px,4px,0) rotate(-.3deg)}
+  54%{transform:translate3d(7px,-4px,0) rotate(.3deg)}
 }
 
 /* ---------- 许愿弹窗 ---------- */
@@ -452,6 +456,7 @@ body.shake .stage{animation:shakeIt .8s cubic-bezier(.36,.07,.19,.97) both}
 <canvas id="stars" aria-hidden="true"></canvas>
 <div class="moon" aria-hidden="true"></div>
 <canvas id="fx" aria-hidden="true"></canvas>
+<canvas id="bloom" aria-hidden="true"></canvas>
 <canvas id="city" aria-hidden="true"></canvas>
 <canvas id="confetti" aria-hidden="true"></canvas>
 <div class="groundglow" aria-hidden="true"></div>
@@ -537,6 +542,14 @@ body.shake .stage{animation:shakeIt .8s cubic-bezier(.36,.07,.19,.97) both}
 (function () {
 'use strict';
 
+/* 冲击波 */
+const shocks = [];
+function addShock(x, y, max, strength) {
+  if (reduceMotion) return;
+  if (shocks.length > 7) shocks.shift();
+  shocks.push({ x: x, y: y, r: max * 0.18, max: max, t: 0, dur: rand(0.3, 0.46), a: strength == null ? 0.3 : strength });
+}
+
 /* ============================================================
    工具函数
    ============================================================ */
@@ -599,6 +612,9 @@ const starsC = $('#stars'), stx = starsC.getContext('2d');
 const fx = $('#fx'), ctx = fx.getContext('2d');
 const cityC = $('#city'), cg = cityC.getContext('2d');
 const confC = $('#confetti'), cfx = confC.getContext('2d');
+const bloomC = $('#bloom'), blx = bloomC.getContext('2d');
+const glowC = document.createElement('canvas'), glx = glowC.getContext('2d');
+let bloomOK = true;
 
 let W = innerWidth, H = innerHeight, DPR = 1, SZ = 1, MAXP = 3600;
 let lastK = 1;
@@ -614,6 +630,8 @@ function resizeAll() {
     c.height = Math.round(H * DPR);
     g.setTransform(DPR, 0, 0, DPR, 0, 0);
   });
+  bloomC.width = Math.round(W); bloomC.height = Math.round(H);
+  glowC.width = Math.max(64, Math.round(W / 4)); glowC.height = Math.max(64, Math.round(H / 4));
   buildStars();
   drawCity();
 }
@@ -778,7 +796,7 @@ function drawCity() {
 /* ============================================================
    音频（Web Audio 实时合成，无外链）
    ============================================================ */
-let ac = null, master = null, noiseBuf = null, audioReady = false, audioOn = true;
+let ac = null, master = null, noiseBuf = null, audioReady = false, audioOn = true, revSend = null;
 let padTimer = null, chordI = 0, lastBoomAt = 0;
 
 function initAudio() {
@@ -790,6 +808,25 @@ function initAudio() {
     master = ac.createGain();
     master.gain.value = 0.0001;
     master.connect(ac.destination);
+    // 户外空旷回声：程序化生成卷积混响
+    try {
+      const irLen = Math.floor(ac.sampleRate * 2.6);
+      const ir = ac.createBuffer(2, irLen, ac.sampleRate);
+      for (let ch = 0; ch < 2; ch++) {
+        const d = ir.getChannelData(ch);
+        for (let i = 0; i < irLen; i++) {
+          const x = i / irLen;
+          d[i] = (Math.random() * 2 - 1) * Math.pow(1 - x, 2.4) * (i > 420 ? 1 : 0);
+        }
+      }
+      const conv = ac.createConvolver();
+      conv.buffer = ir;
+      const wet = ac.createGain();
+      wet.gain.value = 0.34;
+      revSend = ac.createGain();
+      revSend.gain.value = 1;
+      revSend.connect(conv); conv.connect(wet); wet.connect(ac.destination);
+    } catch (e) { revSend = null; }
     const len = Math.floor(ac.sampleRate * 2);
     noiseBuf = ac.createBuffer(1, len, ac.sampleRate);
     const d = noiseBuf.getChannelData(0);
@@ -801,7 +838,7 @@ function initAudio() {
 }
 function applyVolume(ramp) {
   if (!master || !ac) return;
-  const target = audioOn ? 0.4 : 0.0001;
+  const target = audioOn ? 0.55 : 0.0001;
   const t = ac.currentTime;
   if (ramp) {
     master.gain.cancelScheduledValues(t);
@@ -813,41 +850,98 @@ function applyVolume(ramp) {
 function unlockAudio() {
   if (!ac) initAudio();
   if (ac && ac.state === 'suspended') { ac.resume().catch(() => {}); }
+  initSamples();
+  if (window.Howler) {
+    try {
+      if (Howler.ctx && Howler.ctx.state === 'suspended') Howler.ctx.resume();
+    } catch (e) {}
+  }
 }
 
-function playBoom(vol) {
-  if (!audioReady || !audioOn || !ac) return;
-  const t = ac.currentTime;
-  if (t - lastBoomAt < 0.055) return;
-  lastBoomAt = t;
-  vol = clamp(vol == null ? 0.7 : vol, 0.15, 1.2);
+/* ---------- 真实烟花录音（Howler.js + 本地素材） ---------- */
+const SND = { ready: false, boom: [], crackle: null, whistle: null, barrage: null, lastBoom: 0 };
+function initSamples() {
+  if (SND.ready || !window.Howl) return;
   try {
+    const mk = function (file, vol, pool) {
+      return new Howl({ src: ['sounds/' + file], volume: vol, pool: pool || 6, preload: true });
+    };
+    SND.boom = [mk('boom1.mp3', 0.95, 5), mk('boom2.mp3', 0.9, 5), mk('boom3.mp3', 0.9, 5), mk('boom4.mp3', 0.9, 5)];
+    SND.crackle = mk('crackle.mp3', 0.55, 5);
+    SND.whistle = mk('whistle.mp3', 0.38, 5);
+    SND.barrage = mk('barrage.mp3', 0.95, 2);
+    if (window.Howler) {
+      Howler.volume(0.9);
+      Howler.mute(!audioOn);
+    }
+    SND.ready = true;
+  } catch (e) { SND.ready = false; }
+}
+function playSample(h, vol, rate, pan) {
+  if (!SND.ready || !h || !audioOn) return;
+  try {
+    if (window.Howler && Howler.ctx && Howler.ctx.state === 'suspended') Howler.ctx.resume();
+    const id = h.play();
+    h.volume(clamp(vol, 0, 1), id);
+    if (rate) h.rate(clamp(rate, 0.7, 1.4), id);
+    if (pan != null && pan !== 0 && h.stereo) h.stereo(clamp(pan, -0.9, 0.9), id);
+  } catch (e) {}
+}
+
+function playBoom(vol, x) {
+  if (!audioOn) return;
+  const v = clamp(vol == null ? 0.7 : vol, 0.15, 1.25);
+
+  // 1) 真实实录烟花爆炸（随机取样、随机音高与左右声像）
+  if (SND.ready) {
+    const nowS = performance.now();
+    if (nowS - SND.lastBoom > 34) {
+      SND.lastBoom = nowS;
+      const pan = (x != null && W) ? clamp((x / W) * 2 - 1, -0.85, 0.85) : rand(-0.3, 0.3);
+      playSample(pick(SND.boom), v * 0.95, rand(0.93, 1.08), pan);
+      if (Math.random() < 0.42) playSample(SND.crackle, v * 0.5, rand(0.94, 1.12), pan);
+    }
+  }
+
+  if (!audioReady || !ac) return;
+  const t = ac.currentTime;
+  if (t - lastBoomAt < 0.05) return;
+  lastBoomAt = t;
+  try {
+    // 2) 低频冲击层：更长的下潜 + 低通噪声，手机也能“胸口一震”
     const src = ac.createBufferSource();
     src.buffer = noiseBuf;
-    src.playbackRate.value = rand(0.8, 1.25);
+    src.playbackRate.value = rand(0.75, 1.2);
     const lp = ac.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(rand(1500, 2800), t);
-    lp.frequency.exponentialRampToValueAtTime(220, t + 0.45);
+    lp.frequency.setValueAtTime(rand(1800, 3200), t);
+    lp.frequency.exponentialRampToValueAtTime(160, t + 0.6);
     const g = ac.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.5 * vol, t + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.0008, t + 0.42 + rand(0, 0.25));
+    g.gain.exponentialRampToValueAtTime(0.42 * v, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + 0.75 + rand(0, 0.35));
     src.connect(lp); lp.connect(g); g.connect(master);
-    src.start(t); src.stop(t + 1);
+    if (revSend) g.connect(revSend);
+    src.start(t); src.stop(t + 1.4);
 
     const o = ac.createOscillator(), og = ac.createGain();
     o.type = 'sine';
-    o.frequency.setValueAtTime(rand(95, 145), t);
-    o.frequency.exponentialRampToValueAtTime(36, t + 0.32);
-    og.gain.setValueAtTime(0.45 * vol, t);
-    og.gain.exponentialRampToValueAtTime(0.001, t + 0.44);
+    o.frequency.setValueAtTime(rand(105, 150), t);
+    o.frequency.exponentialRampToValueAtTime(30, t + 0.55);
+    og.gain.setValueAtTime(0.0001, t);
+    og.gain.exponentialRampToValueAtTime(0.62 * v, t + 0.008);
+    og.gain.exponentialRampToValueAtTime(0.001, t + 0.78);
     o.connect(og); og.connect(master);
-    o.start(t); o.stop(t + 0.5);
+    o.start(t); o.stop(t + 0.85);
   } catch (e) {}
 }
-function playWhoosh(vol) {
-  if (!audioReady || !audioOn || !ac) return;
+function playWhoosh(vol, x) {
+  if (!audioOn) return;
+  if (SND.ready) {
+    const pan = (x != null && W) ? clamp((x / W) * 2 - 1, -0.8, 0.8) : rand(-0.35, 0.35);
+    playSample(SND.whistle, (vol == null ? 0.6 : vol) * 0.42, rand(0.9, 1.16), pan);
+  }
+  if (!audioReady || !ac) return;
   const t = ac.currentTime;
   try {
     const src = ac.createBufferSource();
@@ -1024,7 +1118,7 @@ function explode(x, y, type, o) {
     const R = o.radius || span() * rand(0.17, 0.26);
     const vol = o.vol == null ? 1 : o.vol;
     drawFlash(x, y, R * 1.2, 0.62);
-    if (vol > 0) playBoom(vol * 0.95 * clamp(R / 230, 0.4, 1));
+    if (vol > 0) playBoom(vol * 0.95 * clamp(R / 230, 0.4, 1), x);
     explode(x, y, 'ring', { theme: t1, radius: R * 0.56, vol: 0, flash: 0, density: 0.55 });
     after(rand(40, 130), function () {
       explode(x, y, 'peony', { theme: t2, radius: R * 0.96, vol: 0, flash: 0.3, density: 0.9 });
@@ -1041,7 +1135,8 @@ function explode(x, y, type, o) {
   const vol = o.vol == null ? 1 : o.vol;
 
   if (flash > 0) drawFlash(x, y, R * 1.06, flash);
-  if (vol > 0) playBoom(vol * clamp(R / 230, 0.38, 1));
+  if (vol > 0) playBoom(vol * clamp(R / 230, 0.38, 1), x);
+  if (R > 120) addShock(x, y, R * 1.75, 0.32);
 
   const put = function (vx, vy, color, life, size, g, drag, kind, tw) {
     return addSpark(x, y, vx, vy, color, life, size * SZ, g, drag, kind, tw);
@@ -1223,7 +1318,7 @@ function launchRocket(tx, ty, opts) {
   const accel = 0.24;
   const vy0 = (ty - sy - 0.5 * accel * frames * frames) / frames;
   rockets.push({ x: sx, y: sy, px: sx, py: sy, vx: (tx - sx) / frames, vy: vy0, a: accel, f: frames, t: 0, ty: ty, opts: opts });
-  playWhoosh(opts.vol == null ? 0.6 : opts.vol);
+  playWhoosh(opts.vol == null ? 0.6 : opts.vol, sx);
 }
 
 /* ---------- 文字烟花（离屏采样） ---------- */
@@ -1310,7 +1405,8 @@ function textBurst(text, cx, cy, opts) {
     });
   }
   drawFlash(cx, cy, Math.min(W * 0.2, s.cw * 0.42), 0.36);
-  if (opts.vol !== 0) playBoom((opts.vol == null ? 1 : opts.vol) * 0.85);
+  if (opts.vol !== 0) playBoom((opts.vol == null ? 1 : opts.vol) * 0.85, cx);
+  addShock(cx, cy, Math.min(W * 0.3, s.cw * 0.6), 0.3);
   for (let i = 0; i < 16; i++) {
     const a = rand(0, TAU), v = rand(3, 8) * SZ * 1.4;
     addSpark(cx, cy, Math.cos(a) * v, Math.sin(a) * v, pick(golds), rand(350, 800), rand(1.4, 2.2) * SZ, 0.02, 0.95, 0, 0.05);
@@ -1449,6 +1545,8 @@ function startFinale() {
   nextLanternAt = now + 5200;
   textQueue = ['暴富', '平安喜乐', '心想事成', '万事胜意', '岁岁欢喜', 'HAPPY NEW YEAR'];
 
+  if (SND.ready) playSample(SND.barrage, 0.95, 1, 0);
+
   // 开场金色大爆发
   explode(W * 0.5, H * 0.36, 'chrys', { theme: 'gold', radius: span() * 0.28, density: 1.2, vol: 0.95, flash: 0.62 });
   explode(W * 0.2, H * 0.32, 'peony', { theme: 'red', radius: span() * 0.19, density: 0.95, vol: 0.55 });
@@ -1526,7 +1624,7 @@ function startPreview() {
   unlockAudio();
   preview = true;
   timers.length = 0;
-  P.length = 0; rockets.length = 0; conf.length = 0; emitters.length = 0;
+  P.length = 0; rockets.length = 0; conf.length = 0; emitters.length = 0; shocks.length = 0;
   document.body.classList.add('previewing');
   document.body.classList.remove('newyear');
   dom.btnBack.style.display = '';
@@ -1549,7 +1647,7 @@ function tileCleanup() {
 
 function goReal() {
   timers.length = 0;
-  P.length = 0; rockets.length = 0; conf.length = 0; emitters.length = 0;
+  P.length = 0; rockets.length = 0; conf.length = 0; emitters.length = 0; shocks.length = 0;
   preview = false;
   targetMs = TARGET_MS;
   state = 'countdown';
@@ -1782,6 +1880,16 @@ function step(dt, now) {
     }
   }
 
+  // 冲击波
+  const dts = dt / 1000;
+  for (let i = shocks.length - 1; i >= 0; i--) {
+    const sh = shocks[i];
+    sh.t += dts;
+    const u = sh.t / sh.dur;
+    if (u >= 1) { shocks.splice(i, 1); continue; }
+    sh.r = sh.max * (0.16 + 0.84 * Math.sqrt(u));
+  }
+
   // 粒子
   for (let i = P.length - 1; i >= 0; i--) {
     const p = P[i];
@@ -1888,6 +1996,19 @@ function draw(now) {
     ctx.fillRect(r.x - 1.6, r.y - 3, 3.2, 5.5);
   }
 
+  // 冲击波
+  for (let i = 0; i < shocks.length; i++) {
+    const sh = shocks[i];
+    const u = sh.t / sh.dur;
+    const al = sh.a * (1 - u) * (1 - u);
+    if (al <= 0.01) continue;
+    ctx.globalAlpha = al;
+    ctx.strokeStyle = '#ffeccd';
+    ctx.lineWidth = Math.max(0.5, (1 - u) * 1.8 * SZ);
+    ctx.beginPath();
+    ctx.arc(sh.x, sh.y, sh.r, 0, TAU);
+    ctx.stroke();
+  }
   ctx.globalAlpha = 1;
 
   // 彩带画在独立的干净画布上（不参与拖尾擦除，避免残影）
@@ -1919,6 +2040,30 @@ function frame(now) {
   lastK = Math.min(2.0, dt / 16.667);
   step(dt, now);
   draw(now);
+  renderBloom();
+}
+
+/* 辉光后处理：缩小模糊主画布再叠加，产生真实曝光的亮部溢出 */
+function renderBloom() {
+  if (!bloomOK) return;
+  try {
+    const gw = glowC.width, gh = glowC.height;
+    glx.clearRect(0, 0, gw, gh);
+    glx.globalCompositeOperation = 'source-over';
+    if ('filter' in glx) {
+      glx.filter = 'blur(4px)';
+      glx.drawImage(fx, 0, 0, gw, gh);
+      glx.filter = 'none';
+    } else {
+      glx.drawImage(fx, 0, 0, gw, gh);
+    }
+    blx.clearRect(0, 0, W, H);
+    blx.globalCompositeOperation = 'lighter';
+    blx.globalAlpha = 0.82;
+    blx.imageSmoothingEnabled = true;
+    blx.drawImage(glowC, 0, 0, W, H);
+    blx.globalAlpha = 1;
+  } catch (e) { bloomOK = false; }
 }
 
 /* ============================================================
@@ -1986,6 +2131,7 @@ dom.soundBtn.addEventListener('click', function (e) {
   if (!audioReady) {
     initAudio();
     unlockAudio();
+    initSamples();
     audioOn = true;
     playTick(9);
   } else {
@@ -1998,6 +2144,7 @@ dom.soundBtn.addEventListener('click', function (e) {
 function updateSoundBtn() {
   dom.soundBtn.textContent = audioOn ? '♪ 音效' : '♪ 静音';
   dom.soundBtn.classList.toggle('off', !audioOn);
+  if (window.Howler) { try { Howler.mute(!audioOn); } catch (e) {} }
 }
 
 dom.fsBtn.addEventListener('click', function (e) {
@@ -2052,6 +2199,7 @@ var previewKey = hasPreviewKey();
    ============================================================ */
 resizeAll();
 updateSoundBtn();
+initSamples();
 
 var brandLink = document.querySelector('a.brand');
 if (brandLink) brandLink.addEventListener('click', function () {
@@ -2089,6 +2237,8 @@ window.NY = {
   get state() { return state; },
   get mode() { return mode; },
   get particles() { return P.length; },
+  get snd() { return SND.ready; },
+  get howl() { return !!(window.Howl); },
   get target() { return targetMs; }
 };
 
