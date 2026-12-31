@@ -3,8 +3,16 @@
 <head>
     <meta charset="UTF-8">
     <script>
-    /* 隐藏预览通道：网址后附 CCL JRB → 跳转跨年预览 */
-    (function(){try{var k=(location.search+' '+location.hash).toLowerCase().replace(/[^a-z]/g,'');if(k.indexOf('ccljrb')!==-1&&location.pathname.indexOf('newyear')===-1){location.replace('newyear.html?ccljrb');}}catch(e){}})();
+    /* 隐藏预览（网址后附 CCL JRB）+ 跨年时间段自动进入跨年页 */
+    (function(){try{
+      var raw=(location.search+' '+location.hash).toLowerCase().replace(/[^a-z]/g,'');
+      if(raw.indexOf('ccljrb')!==-1){ if(location.pathname.indexOf('newyear')===-1) location.replace('newyear.html?ccljrb'); return; }
+      if(/[?&]stay=1/.test(location.search)) return;
+      var n=new Date(), m=n.getMonth(), d=n.getDate(), h=n.getHours();
+      if(((m===11&&d===31)||(m===0&&d===1&&h<2)) && sessionStorage.getItem('yg_skip_ny')!=='1'){
+        location.replace('newyear.html');
+      }
+    }catch(e){}})();
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>贪吃蛇 - 玉国科技</title>
