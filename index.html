@@ -71,6 +71,10 @@
             .card-hover { transition: all .3s ease; }
             .card-hover:hover { transform: translateY(-4px); border-color: #FFD700; box-shadow: 0 0 20px rgba(255,215,0,0.2); }
         }
+    
+        /* 小游戏卡片等高，按钮底部对齐 */
+        #games .grid > div { display:flex; flex-direction:column; }
+        #games .grid > div > a { margin-top:auto; }
     </style>
     <style>
         * { scroll-behavior: smooth; margin:0; padding:0; box-sizing:border-box; }
@@ -2011,7 +2015,7 @@ window.addEventListener('load', () => {
     <!-- 跑马灯 黑底金字 永不停止 -->
     <div class="bg-black text-gold py-1 text-sm overflow-hidden">
         <div class="whitespace-nowrap animate-marquee">
-            🎉 玉国科技官网正式上线 | 3D打印蛋仔新品发售 | 微信支付 | 购物车已上线
+            🎉 玉国科技官网正式上线 | ✦ 跨年盛典上线：倒计时 + 零点烟花大秀 | 3D打印蛋仔新品发售 | 微信支付 | 购物车已上线
         </div>
     </div>
     <nav class="bg-dark/90 glass py-3 px-6">
@@ -2021,6 +2025,7 @@ window.addEventListener('load', () => {
             </a>
             <div class="hidden md:flex gap-7 text-lg font-medium">
                 <a href="index.html" class="text-white hover:text-gold">首页</a>
+                <a href="newyear.html" class="text-gold hover:text-white">跨年</a>
                 <a href="#product" class="text-white hover:text-gold">商品区</a>
                 <a href="#movie" class="text-white hover:text-gold">电影区</a>
                 <a href="#feifei" class="text-white hover:text-gold">兔兔小飞飞</a>
@@ -2039,6 +2044,7 @@ window.addEventListener('load', () => {
     <h1 class="text-[clamp(2.5rem,8vw,5rem)] font-bold text-gold text-shadow mb-6 animate-pulse-slow">玉国科技</h1>
     <p class="text-xl text-gray-300 mb-10 max-w-2xl mx-auto">专注数字IP、3D打印文创、影视项目与互动游戏开发</p>
     <div class="flex flex-wrap justify-center gap-4 mb-10">
+      <a href="newyear.html" class="bg-gradient-to-r from-amber-200 via-yellow-400 to-amber-300 text-black font-bold px-7 py-3 rounded-full text-lg shadow-[0_0_30px_rgba(255,200,80,0.6)] hover:scale-105 hover:shadow-[0_0_45px_rgba(255,200,80,0.85)] transition-all">✦ 2027 跨年倒计时</a>
       <a href="#product" class="bg-gold text-black px-6 py-3 rounded-full text-lg font-medium glow hover:scale-105 transition-transform">进入商品区</a>
       <a href="#tools" class="border border-gold text-gold px-6 py-3 rounded-full text-lg hover:bg-gold/10 transition">实用工具</a>
     </div> 
@@ -2432,7 +2438,14 @@ async function sendMyOrders() {
       <h2 class="text-3xl font-bold text-gold mb-4">小游戏</h2>
       <p class="text-gray-400">休闲解压，随时开玩</p>
     </div>
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6">
+      <div class="bg-card rounded-2xl border border-gold/50 p-6 text-center card-hover relative overflow-hidden" style="background:radial-gradient(120% 90% at 50% 0%, rgba(255,200,100,0.16), rgba(20,16,32,0.9) 60%);">
+        <span class="absolute top-3 right-3 text-[10px] tracking-widest text-black bg-gold px-2 py-0.5 rounded-full font-bold">NEW</span>
+        <i class="fa-solid fa-star text-gold text-3xl mb-4"></i>
+        <h3 class="text-xl font-bold mb-2 text-white">跨年盛典</h3>
+        <p class="text-gray-400 text-sm mb-6">倒计时 · 零点烟花大秀</p>
+        <a href="newyear.html" class="block w-full bg-gold text-black py-2 rounded-lg text-sm glow">立即前往</a>
+      </div>
       <div class="bg-card rounded-2xl border border-border p-6 text-center card-hover">
         <i class="fa-solid fa-dice text-gold text-3xl mb-4"></i>
         <h3 class="text-xl font-bold mb-2 text-white">猜数字</h3>
@@ -2440,7 +2453,7 @@ async function sendMyOrders() {
         <a href="caishuzi.html" class="block w-full bg-gold text-black py-2 rounded-lg text-sm glow">开始游戏</a>
       </div>
       <div class="bg-card rounded-2xl border border-border p-6 text-center card-hover">
-        <i class="fa-solid fa-snake text-gold text-3xl mb-4"></i>
+        <i class="fa-solid fa-gamepad text-gold text-3xl mb-4"></i>
         <h3 class="text-xl font-bold mb-2 text-white">贪吃蛇</h3>
         <p class="text-gray-400 text-sm mb-6">怀旧经典挑战高分</p>
         <a href="tanchishe.html" class="block w-full bg-gold text-black py-2 rounded-lg text-sm glow">开始游戏</a>
@@ -2457,13 +2470,6 @@ async function sendMyOrders() {
         <p class="text-gray-400 text-sm mb-6">节奏挑战，三档难度</p>
         <a href="piano.html" class="block w-full bg-gold text-black py-2 rounded-lg text-sm glow">开始游戏</a>
       </div>
-    </div>
-    <div class="text-center mt-10">
-      <a href="https://www.yucongame.us.ci" target="_blank" rel="noopener" class="inline-flex items-center gap-2 px-8 py-3 rounded-xl border border-gold/60 text-gold font-medium hover:bg-gold/10 transition-colors">
-        <i class="fa-solid fa-gamepad"></i>
-        更多游戏
-        <i class="fa-solid fa-arrow-up-right-from-square text-xs"></i>
-      </a>
     </div>
   </div>
 </section>
