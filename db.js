@@ -15,9 +15,12 @@
 
     /** 数据库地址（libSQL 协议） */
     const DB_URL = 'libsql://yuguoguanwang-yuguo-yg-bit.aws-ap-northeast-1.turso.io';
-    /** 浏览器直连用的 HTTP 端点 */
+    /** 浏览器直连用的 HTTP 端点（备用：部分地区直连 *.turso.io 不可达，主链路走自家后端代理） */
     const DB_HOST = 'yuguoguanwang-yuguo-yg-bit.aws-ap-northeast-1.turso.io';
-    const PIPELINE_URL = 'https://' + DB_HOST + '/v2/pipeline';
+    /** 主链路：玉国后端代理（国内可达）；由服务端持有上游令牌，前端不再携带 Authorization */
+    const PIPELINE_URL = 'https://yuguojinrong.hostless.app/shop-db/pipeline';
+    /** 备用直连端点（代理不可用时自动回退） */
+    const PIPELINE_DIRECT_URL = 'https://' + DB_HOST + '/v2/pipeline';
 
     /** APIKEY 密文（PBKDF2-SHA256 → AES-256-GCM，分三片打散存放） */
     const KEY_PARTS = [
@@ -111,29 +114,43 @@
     // ==================== 请求管线 ====================
 
     /**
-     * 发送到 Turso pipeline
+     * 发送到数据库 pipeline（主链路走自家后端代理；失败时自动回退浏览器直连 Turso）
      * @param {Array<{sql:string,args?:any[]}>} reqs
      * @returns {Promise<Array>} 每条语句的结果对象
      */
     async function pipeline(reqs) {
-        const token = await getToken();
         const requests = reqs.map(r => ({
             type: 'execute',
             stmt: { sql: r.sql, args: (r.args || []).map(toArg) }
         }));
 
-        let res;
-        try {
-            res = await fetch(PIPELINE_URL, {
+        const doFetch = async (url, withAuth) => {
+            const headers = { 'Content-Type': 'application/json' };
+            if (withAuth) headers['Authorization'] = 'Bearer ' + await getToken();
+            return fetch(url, {
                 method: 'POST',
-                headers: {
-                    'Authorization': 'Bearer ' + token,
-                    'Content-Type': 'application/json'
-                },
+                headers,
                 body: JSON.stringify({ requests })
             });
+        };
+
+        let res;
+        try {
+            // 主链路：后端代理（国内可达）。带 15 秒超时，避免长时间挂在无响应连接上
+            res = await Promise.race([
+                doFetch(PIPELINE_URL, false),
+                new Promise((_, rej) => setTimeout(() => rej(new Error('proxy-timeout')), 15000))
+            ]);
         } catch (e) {
-            throw new Error('网络异常，无法连接数据库：' + e.message);
+            // 回退：浏览器直连 Turso（海外网络或代理临时故障时仍可用）
+            try {
+                res = await Promise.race([
+                    doFetch(PIPELINE_DIRECT_URL, true),
+                    new Promise((_, rej) => setTimeout(() => rej(new Error('direct-timeout')), 15000))
+                ]);
+            } catch (e2) {
+                throw new Error('网络异常，无法连接数据库：' + (e2 && e2.message));
+            }
         }
 
         if (!res.ok) {
