@@ -190,6 +190,59 @@ function closePay() {
     document.getElementById("payLayer").classList.add("hidden");
 }
 
+// ===== 玉国金融第三方支付：创建待支付订单后跳转玉国个人钱包收银台 =====
+const WALLET_PAY_BASE = "https://www.yuguojinrong.cc.cd/pay";
+const MERCHANT_BACK = "https://www.yuguoguanwang20260326.us.ci/pay-record.html";
+
+async function payWithWallet() {
+    const receiver = document.getElementById('receiverName').value.trim();
+    const receiverPhone = document.getElementById('receiverPhone').value.trim();
+    const address = document.getElementById('receiverAddr').value.trim();
+    if (!receiver || !receiverPhone || !address) {
+        alert("请先填写收货人姓名、手机号和详细地址");
+        return;
+    }
+    if (!cartList || !cartList.length) {
+        alert("购物车为空");
+        return;
+    }
+    let total = 0;
+    cartList.forEach(item => {
+        total += parseFloat(String(item.price || '').replace(/[^\d.]/g, '')) || 0;
+    });
+    if (!(total > 0)) {
+        alert("商品金额异常，无法支付");
+        return;
+    }
+    const orderNo = "YGW" + Date.now();
+    try {
+        for (const item of cartList) {
+            await YGDb.Orders.create({
+                order_no: orderNo,
+                phone: currentUser.phone,
+                product: item.name,
+                amount: String(item.price || '').replace(/[^\d.]/g, '') || '0.00',
+                pay_status: '待支付·玉国金融',
+                receiver: receiver,
+                receiver_phone: receiverPhone,
+                address: address,
+                progress: 0,
+                remark: '玉国金融第三方支付'
+            });
+        }
+        // 支付成功回来后清空购物车（pay-record 页检测 pay=ok 时执行）
+        try { sessionStorage.setItem('yg_wallet_cart_clear', currentUser.phone); } catch (e) {}
+        const url = WALLET_PAY_BASE +
+            "?order=" + encodeURIComponent(orderNo) +
+            "&product=" + encodeURIComponent("购物车商品×" + cartList.length) +
+            "&amount=" + total.toFixed(2) +
+            "&back=" + encodeURIComponent(MERCHANT_BACK);
+        window.location.href = url;
+    } catch (e) {
+        alert("下单失败：" + e.message);
+    }
+}
+
 async function confirmPay() {
     if (!confirm("确认已支付？")) return;
 
@@ -308,7 +361,7 @@ document.addEventListener("visibilitychange", () => {
         <button onclick="closePay()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-gold text-black flex items-center justify-center font-bold">✕</button>
         <h3 id="payTitle" class="text-2xl font-bold text-gold mb-2">微信支付</h3>
         <p id="payDesc" class="text-gold/80 mb-4">请扫码支付</p>
-        <a href="https://www.yuguojinrong.cc.cd" target="_blank" rel="noopener" class="block w-full border border-gold/60 text-gold py-2.5 rounded-lg font-medium mb-4 hover:bg-gold/10 transition-colors">
+        <a href="javascript:void(0)" onclick="payWithWallet()" class="block w-full border border-gold/60 text-gold py-2.5 rounded-lg font-medium mb-4 hover:bg-gold/10 transition-colors">
             <i class="fa-solid fa-building-columns mr-2"></i>使用玉国金融来支付
         </a>
         <img src="images/wechat.png" class="w-64 h-64 object-contain mx-auto rounded-lg border border-gold/30 mb-4" alt="微信收款码">

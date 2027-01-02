@@ -281,9 +281,42 @@ document.querySelectorAll('.filter-btn').forEach(btn => {
 
 window.addEventListener('load', () => {
   checkLoginNav();
-  loadPaymentRecords();
+  handleWalletPayReturn().then(() => loadPaymentRecords());
   document.querySelectorAll('.fade-up').forEach(el => el.classList.add('show'));
 });
+
+// ===== 玉国金融第三方支付回跳处理：pay=ok 时把该订单号全部标记为已支付，并清空购物车 =====
+async function handleWalletPayReturn() {
+  const qs = new URLSearchParams(window.location.search);
+  const payState = qs.get('pay');
+  const orderNo = (qs.get('order') || '').trim();
+  if (!payState) return;
+  // 清掉 URL 参数，防止刷新重复处理
+  try { window.history.replaceState({}, document.title, window.location.pathname); } catch (e) {}
+  if (payState === 'cancel') {
+    alert('您已取消玉国金融支付，订单仍为「待支付·玉国金融」状态');
+    return;
+  }
+  if (payState !== 'ok' || !orderNo) return;
+  try {
+    const myOrders = await YGDb.Orders.list(YGDb.currentUser().phone);
+    const targets = myOrders.filter(o => o.order_no === orderNo && o.pay_status !== '已支付');
+    for (const o of targets) {
+      await YGDb.Orders.update(o.id, { pay_status: '已支付', paid_at: new Date().toISOString() });
+    }
+    // 购物车支付成功后清空
+    try {
+      const clearPhone = sessionStorage.getItem('yg_wallet_cart_clear');
+      if (clearPhone) {
+        await YGDb.Cart.clear(clearPhone);
+        sessionStorage.removeItem('yg_wallet_cart_clear');
+      }
+    } catch (e) {}
+    if (targets.length) alert('玉国金融支付成功！订单已完成支付');
+  } catch (e) {
+    alert('支付结果同步失败：' + e.message + '，请稍后刷新页面');
+  }
+}
 
 document.getElementById('backToTop').onclick = () => window.scrollTo({ top:0, behavior:'smooth' });
 </script>
